@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>업무 보드</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#23362f;background:#f5f6f2}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #408568;outline-offset:2px}button:disabled{cursor:default;opacity:.5}h1,h2,h3,p,dl,dd{margin:0}.app{display:grid;grid-template-columns:218px minmax(0,1fr);min-height:100dvh}.sidebar{background:#19372e;color:#edf7ef;padding:28px 18px}.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;padding:0 6px 29px}.brand span{background:#d3e7d9;color:#19372e;padding:7px 10px;border-radius:10px}.sidebar h2{font-size:14px;color:#b7cdbf;padding:8px}.project{display:block;text-align:left;width:100%;border:0;background:transparent;color:inherit;padding:10px;border-radius:8px;overflow-wrap:anywhere}.project[aria-pressed=true]{background:#375d4c;font-weight:700}.app-note{font-size:13px;color:#b7cdbf;padding:20px 8px 0}main{padding:32px;width:100%;max-width:1640px;margin:0 auto;min-width:0}.top,.filters,.actions,.detail-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.top,.detail-head{justify-content:space-between}h1{font-size:30px}h2{font-size:21px;overflow-wrap:anywhere}h3{font-size:17px}.muted{color:#536a5e;font-size:14px}.top p{margin-top:6px}.btn{border:1px solid #ccdacf;padding:8px 12px;background:#fff;border-radius:8px}.primary{background:#245541;border-color:#245541;color:white;font-weight:650}.filters{margin:22px 0 12px;align-items:end}.filters label{margin:0 0 5px}.filters>div{flex:1 1 120px;min-width:0}.filters .search{flex:2 1 185px}.field{background:#fff;border:1px solid #ccdacf;border-radius:8px;padding:9px 10px;width:100%;min-width:0}.summary{padding:5px 0 11px}.board{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.board.open{grid-template-columns:minmax(0,1fr) minmax(295px,340px)}.table-wrap,.detail{background:white;border:1px solid #dce5dd;border-radius:12px;min-width:0}.table-wrap{overflow:auto}.tasks{width:100%;border-collapse:collapse;text-align:left}.tasks th,.tasks td{padding:12px 10px;border-bottom:1px solid #e5ebe5;vertical-align:middle}.tasks th{background:#edf3ed;color:#344f42;font-size:14px;white-space:nowrap}.tasks tr:last-child td{border-bottom:0}.tasks td:first-child{min-width:180px}.tasks td{font-size:14px}.tasks tr[data-active=true]{background:#eef6ef}.text-button{border:0;background:transparent;color:#174d38;font-weight:750;text-align:left;padding:0;overflow-wrap:anywhere}.row-project{margin-top:4px}.badge{display:inline-block;white-space:nowrap;padding:3px 8px;border-radius:20px;background:#ecf0eb;color:#43564b;font-size:13px}.badge[data-status="진행 중"]{background:#e3edf7;color:#224a70}.badge[data-status="검토 중"]{background:#fff0d8;color:#704c12}.badge[data-status="완료"]{background:#dfeee2;color:#26573b}.due{white-space:nowrap}.empty{padding:20px}.detail{padding:15px}.detail-head h2{width:100%;font-size:19px}.task-data{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 13px;font-size:14px;margin:14px 0}.task-data dt{color:#536a5e}.task-data dd{overflow-wrap:anywhere}.description{margin:13px 0;white-space:pre-wrap;overflow-wrap:anywhere}.chat{border-top:1px solid #dce5dd;padding-top:13px}.messages{max-height:250px;overflow:auto;padding:8px 0}.message{border-radius:8px;background:#eff4ef;margin:5px 0;padding:9px;overflow-wrap:anywhere}.message time{font-size:12px;color:#536a5e;margin-left:6px}.message p{margin-top:4px;white-space:pre-wrap}label{display:block;font-size:14px;margin:10px 0 4px}.chat .actions{justify-content:end;margin-top:7px}a{color:#18593e}dialog{border:1px solid #ccdacf;border-radius:14px;padding:20px;color:inherit;width:min(610px,94vw);max-height:90dvh}dialog::backdrop{background:#142a2180}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}dialog .actions{justify-content:end;margin-top:15px}.feedback{color:#8f372e;font-size:14px;margin-top:8px}[hidden]{display:none!important}@media(max-width:1200px){.board.open{grid-template-columns:1fr}}@media(max-width:690px){.app{display:block}.sidebar{padding:10px 13px}.brand{padding:0 0 8px}.sidebar h2,.app-note{display:none}nav{display:flex;overflow:auto}.project{width:auto;white-space:nowrap}main{padding:16px}.filters{margin-top:15px}.form-grid{grid-template-columns:1fr}}
+.settings-list{list-style:none;padding:0;margin:12px 0;max-height:35dvh;overflow:auto}.settings-row{display:grid;grid-template-columns:minmax(70px,1fr) auto auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e5ebe5}.settings-row span{overflow-wrap:anywhere}.settings-row small{display:block;margin-top:3px}.settings-editor{border:1px solid #dce5dd;border-radius:8px;padding:10px;margin-top:12px}.settings-editor label:first-child{margin-top:0}.danger{color:#8f372e}
+.current-project{font-size:23px;line-height:1.25;font-weight:800;padding:10px 8px 16px;overflow-wrap:anywhere}.sidebar .project-add{margin:8px 0 14px;background:#d3e7d9;color:#19372e;border:0;font-weight:700}.tasks td.work-content{min-width:165px;max-width:320px;white-space:pre-wrap;overflow-wrap:anywhere}.work-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.field[readonly]{background:#edf3ed}@media(max-width:690px){.current-project{font-size:19px;padding:4px 0 8px}.sidebar .project-add{margin:4px 0 8px}}
+.chat-button{white-space:nowrap;font-size:13px;font-weight:650}.chat-unread{background:#ffedd7;border-color:#e5b67e;color:#733a08}.chat-read{background:#edf0ed;border-color:#dce3dc;color:#46564b}.chat-empty{background:#fff;color:#536a5e}
+.detail-head{margin-bottom:10px}
+.status-select.badge{appearance:none;border:1px solid #ccdacf;padding:4px 24px 4px 9px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%2343564b' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}
+.tasks td:first-child{min-width:105px}.tasks td.work-content{cursor:pointer;min-width:200px}
+.work-content:focus-visible{outline:2px solid #408568;outline-offset:-3px}.inline-work-editor textarea{display:block;min-width:170px;resize:vertical}.inline-work-editor .actions{margin-top:6px}.inline-work-editor .btn{padding:5px 8px}
+</style>
+<div class="app">
+<aside class="sidebar"><div class="brand">업무 보드</div><h2>선택한 프로젝트</h2><p class="current-project" id="currentProject"></p><nav id="projects" aria-label="다른 프로젝트 선택"></nav><p class="app-note">배포 전 체험 · 이 브라우저에 저장</p></aside>
+<main>
+<header class="top"><div><h1 id="heading">전체 업무</h1><p class="muted">설계 업무를 등록하고, 업무별로 도면과 검토 의견을 공유하세요.</p></div><div class="actions"><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
+<section class="filters" aria-label="업무 필터">
+<div class="search"><label for="search">업무 검색</label><input id="search" class="field" type="search" placeholder="업무 내용 검색"></div>
+<div><label for="stageFilter">설계 단계</label><select id="stageFilter" class="field"></select></div>
+<div><label for="categoryFilter">업무 구분</label><select id="categoryFilter" class="field"></select></div>
+<div><label for="ownerFilter">담당자</label><select id="ownerFilter" class="field"></select></div>
+<div><label for="statusFilter">진행상태</label><select id="statusFilter" class="field"></select></div>
+<button class="btn" id="reset">초기화</button>
+</section>
+<p class="summary muted" id="count" aria-live="polite"></p>
+<div class="board" id="board"><section class="table-wrap" aria-label="업무 목록"><table class="tasks"><thead><tr><th scope="col">설계 단계</th><th scope="col">업무 구분</th><th scope="col">담당자</th><th scope="col">업무 내용</th><th scope="col">기한</th><th scope="col">진행상태</th><th scope="col">채팅</th></tr></thead><tbody id="tasks"></tbody></table><p class="empty muted" id="empty" hidden></p></section><section class="detail" id="detail" aria-label="업무 채팅" hidden></section></div>
+<p class="feedback" id="feedback" role="status"></p>
+</main>
+</div>
+<dialog id="dialog" aria-labelledby="dialogHeading"><form id="taskForm">
+<h2 id="dialogHeading">업무 등록</h2>
+<div class="form-grid">
+<div><label for="project">선택한 프로젝트</label><input id="project" class="field" readonly></div>
+<div><label for="stage">설계 단계 *</label><input id="stage" class="field" list="stageOptions" required maxlength="45"><datalist id="stageOptions"></datalist></div>
+<div><label for="category">업무 구분 *</label><input id="category" class="field" list="categoryOptions" required maxlength="45"><datalist id="categoryOptions"></datalist></div>
+<div><label for="owner">담당자 *</label><input id="owner" class="field" list="ownerOptions" required maxlength="60"><datalist id="ownerOptions"></datalist></div>
+</div>
+<label for="description">업무 내용 *</label><textarea id="description" class="field" rows="4" required maxlength="6000" placeholder="요청 사항, 확인이 필요한 부분, 도면 링크를 적어 주세요."></textarea>
+<div class="form-grid"><div><label for="due">기한</label><input id="due" class="field" type="date"></div><div><label for="status">진행상태</label><select id="status" class="field"></select></div></div>
+<p class="feedback" id="formError" role="status"></p>
+<div class="actions"><button class="btn" id="cancel" type="button">취소</button><button class="btn primary">저장하고 채팅 열기</button></div>
+</form></dialog>
+<dialog id="settings" aria-labelledby="settingsHeading">
+<h2 id="settingsHeading">프로젝트 설정</h2>
+<label for="settingsKind">관리할 항목</label><select class="field" id="settingsKind"></select>
+<ul class="settings-list" id="settingsList"></ul>
+<button class="btn" type="button" id="settingsAdd">항목 추가</button>
+<form id="settingsEditor" class="settings-editor" hidden>
+<div id="nameGroup"><label for="settingsName">이름</label><input id="settingsName" class="field"></div>
+<p id="deleteInfo" hidden></p>
+<div id="replaceGroup" hidden><label for="settingsReplacement" id="replaceLabel">옮길 항목</label><select class="field" id="settingsReplacement"></select></div>
+<p class="feedback" id="settingsError" role="status"></p>
+<div class="actions"><button class="btn" id="settingsCancel" type="button">취소</button><button class="btn primary" id="settingsApply">저장</button></div>
+</form>
+<div class="actions"><button class="btn" id="settingsClose" type="button">닫기</button></div>
+</dialog>
+<script>
+const get=id=>document.getElementById(id);
+const el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
+const option=(value,label=value)=>{const o=el('option',label);o.value=value;return o;};
+const button=(label,action,cls='btn')=>{const b=el('button',label,cls);b.type='button';b.onclick=action;return b;};
+const statuses=['예정','진행 중','검토 중','완료'];
+const defaults={
+ stage:['기획·현황조사','기본설계','실시설계','시공 협의','준공 정리'],
+ category:['평면·공간계획','입면·상세도','3D·렌더링','마감·자재','가구·집기','발주처 협의','인허가·현장 확인']
+};
+const filterKeys=['stage','category','owner','status'];
+const fields=['project','stage','category','owner','description','due','status'];
+const seed=[
+ {id:'lobby',project:'어린이집 설계',stage:'기본설계',category:'평면·공간계획',owner:'설계 1팀',title:'샘플 · 로비 평면도 검토',due:'',status:'검토 중',description:'입구 동선과 로고월 위치를 검토해 주세요.',messages:[{text:'출입구와 유모차 보관 위치를 함께 확인해 주세요.',author:'샘플 팀원',time:''}]},
+ {id:'hall',project:'어린이집 설계',stage:'실시설계',category:'입면·상세도',owner:'설계 2팀',title:'샘플 · 유희홀 입면 수정',due:'',status:'진행 중',description:'곡면 책장 끝단과 벽체 접합부를 입면에 표시합니다.',messages:[]},
+ {id:'lounge',project:'오피스 리뉴얼',stage:'실시설계',category:'마감·자재',owner:'설계 1팀',title:'샘플 · 직원라운지 바닥 마감 확정',due:'',status:'예정',description:'오크 바닥재 샘플을 확인하고 마감표에 반영합니다.',messages:[]}
+];
+const storageKey='team-studio-design-board-v1';
+let tasks=structuredClone(seed),project='',selected=null,editing=null;
+const drafts=new Map();
+const settingsKinds={project:'프로젝트',stage:'설계 단계',category:'업무 구분',owner:'담당자',status:'진행상태'};
+const maxLengths={project:70,stage:45,category:45,owner:60,status:45};
+let catalog,settingsAction=null;
+try{
+ const saved=JSON.parse(localStorage.getItem(storageKey));
+ if(Array.isArray(saved))tasks=saved;
+ else if(Array.isArray(saved?.tasks)){tasks=saved.tasks;catalog=saved.catalog;project=saved.activeProject??'';}
+}catch{}
+const unique=values=>[...new Set(values.filter(v=>typeof v==='string'&&v.trim()))];
+catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>{
+ const stored=Array.isArray(catalog?.[key])?catalog[key]:key==='status'?statuses:defaults[key]??[];
+ const values=unique([...stored,...tasks.map(t=>t[key])]);
+ if(key==='status'&&!values.length)values.push(statuses[0]);
+ return [key,values];
+}));
+if(!catalog.project.includes(project))project=catalog.project[0]??'';
+function save(){
+ try{localStorage.setItem(storageKey,JSON.stringify({tasks,catalog,activeProject:project}));get('feedback').textContent='';}
+ catch{get('feedback').textContent='브라우저에 저장할 수 없습니다. 현재 화면에만 변경 내용이 반영됩니다.';}
+}
+function choices(key){return catalog[key];}
+function updateOptions(){
+ for(const key of ['stage','category','owner'])get(key+'Options').replaceChildren(...choices(key).map(v=>option(v)));
+ get('status').replaceChildren(...choices('status').map(v=>option(v)));
+ for(const key of filterKeys){
+  const select=get(key+'Filter'),previous=select.value,values=choices(key);
+  select.replaceChildren(option('','전체'),...values.map(v=>option(v)));
+  select.value=values.includes(previous)?previous:'';
+ }
+}
+function appendLinks(target,text){
+ for(const chunk of text.split(/(https?:\/\/[^\s<>]+)/giu)){
+  try{const url=new URL(chunk);if(!['https:','http:'].includes(url.protocol))throw new Error();const a=el('a',chunk);a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';target.append(a);}
+  catch{target.append(chunk);}
+ }
+}
+function drawProjects(){
+ get('heading').textContent='프로젝트 업무';
+ get('currentProject').textContent=project||'등록된 프로젝트 없음';
+ get('add').disabled=!project;
+ get('projects').replaceChildren(...choices('project').filter(name=>name!==project).map(name=>
+  button(name,()=>{project=name;resetFilters();save();openTask(null);drawProjects();},'project')
+ ));
+}
+const taskContent=task=>task.description||task.title||'';
+function taskLabel(task){
+ const firstLine=taskContent(task).split('\n')[0];
+ return firstLine.length>65?firstLine.slice(0,65)+'…':firstLine||'업무 채팅';
+}
+function workContentCell(task){
+ const cell=el('td','','work-content');
+ cell.id='work-content-'+task.id;
+ function showPreview(){
+  const preview=el('span','','work-preview');
+  appendLinks(preview,taskContent(task)||'—');
+  cell.replaceChildren(preview);cell.tabIndex=0;
+  cell.setAttribute('aria-label',taskLabel(task)+' · 업무 내용 편집');
+  cell.onclick=e=>{if(!e.target.closest('a'))startEdit();};
+  cell.onkeydown=e=>{
+   if(e.target===cell&&(e.key==='Enter'||e.key===' ')){e.preventDefault();startEdit();}
+  };
+ }
+ function startEdit(){
+  cell.onclick=null;cell.onkeydown=null;cell.tabIndex=-1;
+  const form=el('form','','inline-work-editor'),field=el('textarea','','field'),actions=el('div','','actions');
+  field.value=taskContent(task);field.rows=3;field.maxLength=6000;field.required=true;
+  field.setAttribute('aria-label','업무 내용');
+  const cancel=()=>{showPreview();cell.focus();};
+  form.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();cancel();}};
+  form.onsubmit=e=>{
+   e.preventDefault();const description=field.value.trim();
+   if(!description){field.value='';field.reportValidity();return;}
+   task.description=description;save();
+   if(selected===task.id)get('chatHeading').textContent=taskLabel(task);
+   drawList();(get(cell.id)??get('search')).focus();
+  };
+  actions.append(el('button','저장','btn primary'),button('취소',e=>{
+   e.stopPropagation();
+   cancel();
+  }));
+  form.append(field,actions);cell.replaceChildren(form);field.focus();
+ }
+ showPreview();return cell;
+}
+function drawList(){
+ const q=get('search').value.trim().toLowerCase();
+ const filters=filterKeys.map(key=>[key,get(key+'Filter').value]);
+ const visible=tasks.filter(t=>t.project===project&&filters.every(([key,value])=>!value||t[key]===value)&&(!q||taskContent(t).toLowerCase().includes(q)));
+ get('count').textContent=visible.length+'개 업무';
+ get('empty').hidden=visible.length>0;
+ get('empty').textContent=!project?'상단의 프로젝트 설정에서 프로젝트를 등록하세요.':tasks.some(t=>t.project===project)?'조건에 맞는 업무가 없습니다.':'업무 등록을 눌러 이 프로젝트의 첫 업무를 추가하세요.';
+ get('tasks').replaceChildren(...visible.map(t=>{
+  const row=el('tr');row.dataset.active=String(t.id===selected);
+  const expanded=t.id===selected;
+  const status=el('td'),statusSelect=el('select','','badge status-select');
+  statusSelect.replaceChildren(...choices('status').map(value=>option(value)));
+  statusSelect.value=t.status;statusSelect.dataset.status=t.status;
+  statusSelect.setAttribute('aria-label',taskLabel(t)+' 진행상태');
+  statusSelect.onchange=()=>{
+   t.status=statusSelect.value;statusSelect.dataset.status=t.status;save();
+   const filter=get('statusFilter');
+   if(filter.value&&filter.value!==t.status){drawList();filter.focus();}
+  };
+  status.append(statusSelect);
+  const total=t.messages.length;
+  const unread=t.messages.slice(t.readCount??0).filter(message=>message.author!=='나').length;
+  const label=unread?'새 메시지 '+unread:total?'확인함 '+total:'채팅 없음';
+  const tone=unread?'chat-unread':total?'chat-read':'chat-empty';
+  const chat=el('td'),chatButton=button(label,()=>{openTask(expanded?null:t.id);get('chatInput')?.focus();},'btn chat-button '+tone);
+  chatButton.setAttribute('aria-expanded',String(expanded));chatButton.setAttribute('aria-controls','detail');
+  chatButton.setAttribute('aria-label',taskLabel(t)+' · '+label);chat.append(chatButton);
+  row.append(el('td',t.stage),el('td',t.category),el('td',t.owner),workContentCell(t),el('td',t.due||'—','due'),status,chat);
+  return row;
+ }));
+}
+function openTask(id){
+ const input=get('chatInput');if(selected&&input)drafts.set(selected,input.value);
+ selected=id;
+ const task=tasks.find(t=>t.id===id);
+ if(task&&(task.readCount??0)!==task.messages.length){task.readCount=task.messages.length;save();}
+ drawList();drawDetail();
+}
+function drawDetail(){
+ const t=tasks.find(task=>task.id===selected),detail=get('detail');
+ detail.hidden=!t;get('board').classList.toggle('open',!!t);detail.replaceChildren();if(!t)return;
+ const head=el('div','','detail-head'),actions=el('div','','actions');
+ actions.append(button('편집',()=>editTask(t)),button('닫기',()=>openTask(null)));
+ const heading=el('h2',taskLabel(t));heading.id='chatHeading';
+ head.append(heading,actions);detail.append(head);
+ const chat=el('div','','chat'),history=el('div','','messages'),form=el('form'),label=el('label','메시지'),input=el('textarea'),send=el('div','','actions');
+ history.setAttribute('aria-live','polite');input.id='chatInput';label.htmlFor=input.id;
+ input.className='field';input.rows=3;input.maxLength=4000;input.required=true;input.placeholder='수정 의견이나 도면 링크를 남기세요';input.value=drafts.get(t.id)??'';
+ function messages(){
+  history.replaceChildren();
+  if(!t.messages.length)history.append(el('p','이 업무에 첫 메시지를 남겨보세요.','muted'));
+  for(const m of t.messages){
+   const message=el('article','','message'),text=el('p');appendLinks(text,m.text);
+   message.append(el('strong',m.author),el('time',m.time),text);history.append(message);
+  }
+  history.scrollTop=history.scrollHeight;
+ }
+ send.append(el('button','보내기','btn primary'));form.append(label,input,send);
+ form.onsubmit=e=>{
+  e.preventDefault();const text=input.value.trim();if(!text)return;
+  t.messages.push({text,author:'나',time:new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})});
+  t.readCount=t.messages.length;
+  drafts.delete(t.id);input.value='';save();messages();drawList();input.focus();
+ };
+ chat.append(history,form);detail.append(chat);messages();
+}
+function editTask(t){
+ editing=t?.id??null;get('dialogHeading').textContent=t?'업무 편집':'업무 등록';get('formError').textContent='';
+ const initial={project,status:choices('status')[0]};
+ for(const key of fields)get(key).value=t?.[key]??initial[key]??'';
+ if(t)get('description').value=taskContent(t);
+ get('dialog').showModal();
+}
+function resetFilters(){get('search').value='';for(const key of filterKeys)get(key+'Filter').value='';}
+get('add').onclick=()=>{if(project)editTask();};
+get('cancel').onclick=()=>get('dialog').close();
+get('reset').onclick=()=>{resetFilters();drawList();};
+get('search').oninput=drawList;
+for(const key of filterKeys)get(key+'Filter').onchange=drawList;
+get('taskForm').onsubmit=e=>{
+ e.preventDefault();
+ const values=Object.fromEntries(fields.map(key=>[key,get(key).value.trim()]));
+ values.project=project;
+ if(!project)return;
+ const missing=['stage','category','owner','description'].find(key=>!values[key]);
+ if(missing){get('formError').textContent='별표가 있는 항목을 입력해 주세요.';get(missing).focus();return;}
+ const existing=tasks.find(t=>t.id===editing);
+ const t=existing??{id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),messages:[]};
+ Object.assign(t,values);if(!existing)tasks.unshift(t);
+ for(const key of Object.keys(settingsKinds))if(!choices(key).includes(t[key]))choices(key).push(t[key]);
+ save();get('dialog').close();updateOptions();resetFilters();drawProjects();openTask(t.id);get('chatInput')?.focus();
+};
+function closeSettingsEditor(){
+ settingsAction=null;get('settingsEditor').hidden=true;get('settingsError').textContent='';
+}
+function drawSettings(){
+ const key=get('settingsKind').value,list=get('settingsList');
+ get('settingsAdd').textContent=key==='project'?'프로젝트 등록':'항목 추가';
+ list.replaceChildren(...choices(key).map(value=>{
+  const row=el('li','','settings-row'),label=el('span',value);
+  const count=tasks.filter(t=>t[key]===value).length;
+  label.append(el('small',count+'개 업무','muted'));
+  const remove=button('삭제',()=>openSettingsEditor('delete',value),'btn danger');
+  row.append(label,button('이름 편집',()=>openSettingsEditor('rename',value)),remove);return row;
+ }));
+ if(!list.children.length)list.append(el('li','등록된 항목이 없습니다.','muted'));
+}
+function openSettingsEditor(action,value=''){
+ const key=get('settingsKind').value,removing=action==='delete';
+ const affected=tasks.filter(t=>t[key]===value),count=affected.length;
+ const deletingProject=removing&&key==='project';
+ const alternatives=choices(key).filter(v=>v!==value);
+ settingsAction={key,action,value};get('settingsEditor').hidden=false;
+ get('nameGroup').hidden=removing;get('settingsName').value=value;get('settingsName').maxLength=maxLengths[key];
+ get('deleteInfo').hidden=!removing;
+ let deleteInfo='';
+ if(deletingProject){
+  const messages=affected.reduce((total,task)=>total+task.messages.length,0);
+  deleteInfo=`‘${value}’ 프로젝트와 업무 ${count}개, 채팅 메시지 ${messages}개를 삭제합니다. 삭제한 내용은 복구할 수 없습니다.`;
+ }else if(removing){
+  deleteInfo=count?`‘${value}’에 연결된 업무 ${count}개에 대체 항목을 적용한 뒤 이 항목을 삭제합니다.`:`‘${value}’ 항목을 삭제합니다.`;
+ }
+ get('deleteInfo').textContent=deleteInfo;
+ get('replaceGroup').hidden=!(removing&&!deletingProject&&count&&alternatives.length);
+ get('replaceLabel').textContent='업무에 적용할 새 항목';
+ const replacement=get('settingsReplacement');
+ replacement.replaceChildren(option('','선택하세요'),...alternatives.map(v=>option(v)));
+ replacement.value='';
+ const blocked=removing&&!deletingProject&&!alternatives.length&&(count>0||key==='status');
+ get('settingsError').textContent=blocked?'이 항목을 삭제하려면 같은 분류에 새 항목을 먼저 추가해 주세요.':'';
+ get('settingsApply').disabled=blocked;
+ get('settingsApply').textContent=removing?'삭제 적용':'저장';
+ if(!removing)get('settingsName').focus();
+ else if(!get('replaceGroup').hidden)replacement.focus();
+ else if(deletingProject)get('settingsCancel').focus();
+ else if(!blocked)get('settingsApply').focus();
+}
+const settingsKind=get('settingsKind');
+settingsKind.replaceChildren(...Object.entries(settingsKinds).map(([key,label])=>option(key,label)));
+settingsKind.value='project';
+get('settingsOpen').onclick=()=>{
+ settingsKind.value='project';
+ closeSettingsEditor();drawSettings();get('settings').showModal();
+};
+get('settingsClose').onclick=()=>get('settings').close();
+settingsKind.onchange=()=>{closeSettingsEditor();drawSettings();};
+get('settingsAdd').onclick=()=>openSettingsEditor('add');
+get('settingsCancel').onclick=closeSettingsEditor;
+get('settingsEditor').onsubmit=e=>{
+ e.preventDefault();if(!settingsAction||get('settingsApply').disabled)return;
+ const {key,action,value}=settingsAction;
+ const list=choices(key),index=list.indexOf(value),affected=tasks.filter(t=>t[key]===value);
+ const deletingProject=action==='delete'&&key==='project';
+ const next=action==='delete'?get('settingsReplacement').value:get('settingsName').value.trim();
+ const error=get('settingsError');
+ if(action==='delete'){
+  if(!deletingProject&&affected.length&&(!next||next===value||!list.includes(next))){error.textContent='업무에 적용할 대체 항목을 선택해 주세요.';return;}
+  list.splice(index,1);
+ }else{
+  if(!next){error.textContent='이름을 입력해 주세요.';get('settingsName').focus();return;}
+  if(list.some((name,i)=>i!==index&&name.toLowerCase()===next.toLowerCase())){error.textContent='이미 같은 이름의 항목이 있습니다.';return;}
+  if(action==='add')list.push(next);else list[index]=next;
+ }
+ if(deletingProject){
+  tasks=tasks.filter(t=>t.project!==value);
+  for(const task of affected)drafts.delete(task.id);
+  if(affected.some(task=>task.id===selected))selected=null;
+  if(project===value){project=choices('project')[0]??'';resetFilters();}
+ }else if(action!=='add'){
+  for(const task of affected)task[key]=next;
+  if(key==='project'&&project===value)project=next;
+ }
+ if(key==='project'&&action==='add'){
+  const input=get('chatInput');
+  if(selected&&input)drafts.set(selected,input.value);
+  project=next;selected=null;resetFilters();
+ }
+ const filter=key==='project'?null:get(key+'Filter');
+ const followFilter=action!=='add'&&filter?.value===value;
+ save();updateOptions();if(followFilter)filter.value=next;
+ drawProjects();openTask(selected);closeSettingsEditor();drawSettings();
+ get(key==='project'?'settingsAdd':'settingsKind').focus();
+};
+updateOptions();drawProjects();drawList();
+</script>
+</html>
