@@ -265,6 +265,8 @@ button,input,select,textarea{font-family:inherit}
 .race-spark{position:absolute;left:var(--spark-left);top:50%;width:6px;height:6px;border-radius:50%;background:var(--spark-color);opacity:0;animation:race-firework 2.4s ease-out infinite}
 @keyframes race-firework{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}10%{opacity:1}36%{opacity:.75}53%,100%{transform:translate(var(--spark-x),var(--spark-y)) scale(.8);opacity:0}}
 @media(prefers-reduced-motion:reduce){.race-spark{animation:none;opacity:.7;transform:translate(var(--spark-x),var(--spark-y))}}
+.race-host-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:7px 0}
+.race-host-controls label{margin:0}.race-host-controls .field{width:auto;max-width:225px}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -330,11 +332,13 @@ button,input,select,textarea{font-family:inherit}
 <div class="race-settings">
  <button class="btn primary" id="raceJoin" type="button">참가하기</button><button class="btn" id="raceLeave" type="button">참가 취소</button>
  <div class="race-setting"><label for="raceLength">글자 수</label><input id="raceLength" class="field" type="number" min="1" max="12" step="1" value="2"></div>
- <div class="race-setting"><label for="raceCount">참가 인원</label><select id="raceCount" class="field"></select></div>
  <div class="race-setting"><label for="raceSeconds">게임 시간(초)</label><input id="raceSeconds" class="field" type="number" min="1" max="300" step="1" value="40"></div>
  <button id="raceStart" class="btn primary" type="button">시작</button><button id="raceStop" class="btn" type="button">중지</button><button id="raceRestart" class="btn" type="button">다시 시작</button><button id="raceReset" class="btn" type="button">초기화</button>
 </div>
-<p id="raceRoster" class="muted race-roster"></p>
+<p id="raceRoster" class="muted race-roster" aria-live="polite"></p>
+<div class="race-host-controls" id="raceHostControls" hidden>
+ <label for="raceNextHost">다음 진행자</label><select class="field" id="raceNextHost"></select><button class="btn" id="racePassHost" type="button">진행자 넘기기</button>
+</div>
 <div class="race-round"><div class="race-prompt"><p class="muted">초성</p><div class="race-target" id="raceTarget">—</div></div><div class="race-time"><p class="muted">남은 시간</p><div class="race-clock" id="raceClock">—</div></div></div>
 <p class="race-summary" id="raceSummary" role="status"></p><section class="race-finale" id="raceFinale" aria-labelledby="raceWinner" hidden><div id="raceSparks" aria-hidden="true"></div><h2 id="raceWinner"></h2><p id="raceWinnerScore"></p></section>
 <p class="feedback" id="raceError" role="status"></p>
@@ -1539,7 +1543,8 @@ const raceFeedback={
  RACING_JOIN_UNAVAILABLE:'경기 중이거나 참가자 자리가 찼습니다.',
  RACING_GAME_RUNNING:'게임이 진행 중입니다.',
  RACING_HOST_REQUIRED:'진행자 또는 관리자만 게임을 조작할 수 있습니다.',
- RACING_INVALID_SETTINGS:'참가자가 2명 이상인지, 인원·글자 수·시간 설정이 맞는지 확인해 주세요.',
+ RACING_INVALID_HOST:'참가 중인 팀원을 다음 진행자로 선택해 주세요.',
+ RACING_INVALID_SETTINGS:'참가자가 있는지, 글자 수와 게임 시간 설정이 맞는지 확인해 주세요.',
  RACING_ROUND_CLOSED:'이 라운드는 종료됐습니다.',
  RACING_JOIN_REQUIRED:'먼저 참가해 주세요.',
  RACING_WRONG_ANSWER:'초성 또는 글자 수가 맞지 않습니다.',
@@ -1549,6 +1554,8 @@ const raceFeedback={
 };
 let raceState=null,raceBusy=false,raceLoading=false,raceEpoch=0,raceEdit=null;
 const raceDate=new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Seoul'});
+const raceHostId=()=>raceState?.players.find(player=>player.id===raceState.host)?.id??raceState?.players[0]?.id;
+const raceCanHost=()=>!!user&&(role==='admin'||raceHostId()===user.id);
 const raceIsRunning=()=>raceState?.round?.status==='running'&&Date.parse(raceState.round.deadline)>Date.now();
 function resetRacing(){
  raceEpoch++;raceState=null;raceEdit=null;raceBusy=false;raceLoading=false;
@@ -1604,16 +1611,16 @@ function renderRaceClock(){
  const remaining=running?Math.max(0,Math.ceil((Date.parse(round.deadline)-Date.now())/1000)):0;
  get('raceClock').textContent=round?remaining+'초':'—';
  const participants=round?.players??raceState?.players??[],answers=round?.answers??[];
- const joined=raceState?.players.some(player=>player.id===user?.id),host=!!user&&(role==='admin'||raceState?.host===user.id);
+ const joined=raceState?.players.some(player=>player.id===user?.id),host=raceCanHost();
  get('raceJoin').disabled=!raceState||running||joined;
  get('raceLeave').disabled=!joined||running;
- get('raceStart').disabled=!host||running||!raceState||raceState.players.length<2;
- get('raceRestart').disabled=!host||!round||raceState.players.length<2;
+ get('raceStart').disabled=!host||running||!raceState?.players.length;
+ get('raceRestart').disabled=!host||!round||!raceState?.players.length;
  get('raceStop').disabled=!host||!running;
  get('raceReset').disabled=!host||!round;
  get('raceAnswer').disabled=!running||!joined;
  get('raceSendAnswer').disabled=!running||!joined;
- for(const id of ['raceLength','raceCount','raceSeconds'])get(id).disabled=!host||running;
+ for(const id of ['raceLength','raceSeconds'])get(id).disabled=!host||running;
  const finished=round?.status==='running'&&!running&&participants.length>0;
  get('raceFinale').hidden=!finished;
  if(!finished&&raceCelebrationId!==null){
@@ -1633,8 +1640,13 @@ function renderRaceClock(){
 function renderRacing(){
  const round=raceState?.round,participants=round?.players??raceState?.players??[],answers=round?.answers??[];
  get('raceTarget').textContent=round?.target??'—';
- const roster=raceState?.players??[];
- get('raceRoster').textContent=roster.length?'참가자: '+roster.map(player=>player.name+(player.id===raceState.host?' (진행자)':'')).join(', '):'참가자가 없습니다.';
+ const roster=raceState?.players??[],hostId=raceHostId();
+ get('raceRoster').textContent=roster.length?'참가자: '+roster.map(player=>player.name+(player.id===hostId?' (진행자)':'')).join(', '):'참가자가 없습니다.';
+ const targets=roster.filter(player=>player.id!==hostId),select=get('raceNextHost'),previous=select.value;
+ get('raceHostControls').hidden=!raceCanHost()||!targets.length;
+ select.replaceChildren(...targets.map(player=>option(player.id,player.name)));
+ select.value=targets.some(player=>player.id===previous)?previous:targets[0]?.id??'';
+ get('racePassHost').disabled=!select.value;
  get('racePlayers').replaceChildren(...participants.map(player=>{
   const card=el('section','','race-player'),entries=answers.filter(answer=>answer.authorId===player.id),words=el('ul','','race-words');
   for(const answer of entries)words.append(el('li',answer.word+(answer.duplicate?' · 중복':''),answer.duplicate?'race-word duplicate':'race-word'));
@@ -1681,10 +1693,12 @@ function renderRacingChat(){
  if(!raceEdit)log.scrollTop=log.scrollHeight;
 }
 function raceSettings(){
- return {length:Number(get('raceLength').value),capacity:Number(get('raceCount').value),seconds:Number(get('raceSeconds').value)};
+ return {length:Number(get('raceLength').value),seconds:Number(get('raceSeconds').value)};
 }
-get('raceCount').replaceChildren(...Array.from({length:7},(_,i)=>option(String(i+2),String(i+2))));
-get('raceCount').value='3';
+get('racePassHost').onclick=()=>{
+ const playerId=get('raceNextHost').value;
+ if(playerId&&raceCanHost())void raceAction('transfer_host',{playerId});
+};
 get('raceJoin').onclick=()=>void raceAction('join');
 get('raceLeave').onclick=()=>void raceAction('leave');
 get('raceStart').onclick=()=>void raceAction('start',raceSettings());
