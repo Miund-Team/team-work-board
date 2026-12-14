@@ -20,7 +20,7 @@
 .tasks{table-layout:fixed;min-width:880px}
 .tasks .work-classification,.tasks .work-followup{width:104px}
 .tasks .work-description{width:auto}
-.tasks .work-chat{width:132px}
+.tasks .work-chat,.tasks .work-status{width:132px}
 .tasks th{text-align:center}
 .tasks td{text-align:center;overflow-wrap:anywhere}
 .tasks td.work-content{text-align:left}
@@ -158,6 +158,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .tasks .btn.chat-unread{background:#ffedd7;border-color:#e5b67e;color:#733a08}
 .tasks .btn.chat-read{background:#edf0ed;border-color:#dce3dc;color:#46564b}
 .tasks .btn.chat-empty{background:#fff;border-color:#dce7df;color:#536a5e}
+.leave-nav-row{margin-top:14px;border-top:1px solid #d6e3d8;padding-top:4px}
+.sidebar .leave-nav-row.selected-project{margin-top:14px}
+.leave-nav-row.selected-project::after{inset-block-start:4px}
+.leave-tools{display:flex;align-items:end;gap:9px;flex-wrap:wrap;margin:10px 0 18px}
+.leave-tools>div{min-width:110px}.leave-tools label{margin-top:0}
+.leave-section{margin-top:19px}.leave-section h2{font-size:17px;margin:0 0 8px}
+.leave-table{width:100%;min-width:430px;border-collapse:collapse;text-align:center;font-size:14px}
+.leave-table th,.leave-table td{padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.leave-table th{background:#f1f5f1}.leave-table tr:last-child td{border-bottom:0}
+.leave-table .btn{padding:4px 7px}.leave-cancelled{color:var(--muted);opacity:.75}
+.tasks .status-select{width:106px}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -167,8 +178,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <p class="feedback" id="authNotice" role="status"></p>
 </section>
 <div class="app" id="app" hidden>
-<aside class="sidebar"><div class="brand">업무 보드</div><nav id="projects" aria-label="프로젝트 목록"></nav></aside>
-<main>
+<aside class="sidebar"><div class="brand">업무 보드</div><nav id="projects" aria-label="프로젝트 목록"></nav><div class="leave-nav-row" id="leaveNavRow"><button class="project" id="leaveNav" type="button" aria-pressed="false">연차계획</button></div></aside>
+<main id="boardView">
 <header class="top"><div><h1 id="heading">전체 업무</h1></div><div class="actions"><span class="muted account" id="account"></span><button class="btn" id="nicknameOpen" type="button">닉네임 설정</button><button class="btn" id="logout" type="button">로그아웃</button><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
 <div class="overview">
 <section class="overview-card overview-notice" aria-labelledby="noticeTitle">
@@ -190,8 +201,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <button class="btn" id="reset">초기화</button>
 </section>
 <div class="summary order-toolbar"><p class="muted" id="count" aria-live="polite"></p><button class="btn" id="orderToggle" type="button" aria-pressed="false">업무 순서 변경</button></div>
-<div class="board" id="board"><section class="table-wrap" aria-label="업무 목록"><table class="tasks"><colgroup><col class="work-classification" span="3"><col class="work-description"><col class="work-followup" span="2"><col class="work-chat"></colgroup><thead><tr><th scope="col">설계 단계</th><th scope="col">업무 구분</th><th scope="col">담당자</th><th scope="col">업무 내용</th><th scope="col">기한</th><th scope="col">진행상태</th><th scope="col">채팅</th></tr></thead><tbody id="tasks"></tbody></table><p class="empty muted" id="empty" hidden></p></section><section class="detail" id="detail" aria-label="업무 채팅" hidden></section></div>
+<div class="board" id="board"><section class="table-wrap" aria-label="업무 목록"><table class="tasks"><colgroup><col class="work-classification" span="3"><col class="work-description"><col class="work-followup"><col class="work-status"><col class="work-chat"></colgroup><thead><tr><th scope="col">설계 단계</th><th scope="col">업무 구분</th><th scope="col">담당자</th><th scope="col">업무 내용</th><th scope="col">기한</th><th scope="col">진행상태</th><th scope="col">채팅</th></tr></thead><tbody id="tasks"></tbody></table><p class="empty muted" id="empty" hidden></p></section><section class="detail" id="detail" aria-label="업무 채팅" hidden></section></div>
 <p class="feedback" id="feedback" role="status"></p>
+</main>
+<main id="leaveView" hidden>
+<header class="top"><h1>연차계획</h1></header>
+<div class="leave-tools"><div><label for="leaveYear">연도</label><select class="field" id="leaveYear"></select></div><button class="btn" id="allowanceOpen" type="button">보유 연차 설정</button><button class="btn primary" id="leaveAdd" type="button">연차·반차 등록</button></div>
+<section class="leave-section"><h2>팀 연차 현황</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">보유 연차</th><th scope="col">사용 연차</th><th scope="col">잔여 연차</th></tr></thead><tbody id="leaveTotals"></tbody></table></div></section>
+<section class="leave-section"><h2>연차·반차 내역</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">시작일</th><th scope="col">종료일</th><th scope="col">구분</th><th scope="col">일수</th><th scope="col">휴가원</th><th scope="col">편집</th></tr></thead><tbody id="leaveEntries"></tbody></table></div></section>
+<p class="feedback" id="leaveFeedback" role="status"></p>
 </main>
 </div>
 <dialog id="dialog" aria-labelledby="dialogHeading"><form id="taskForm">
@@ -231,6 +249,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <h2 id="noticeDialogTitle">공지사항 수정</h2>
 <label for="noticeDraft" id="noticeDraftLabel">공지 내용</label><textarea id="noticeDraft" class="field" rows="6" maxlength="2000"></textarea>
 <div class="actions"><button class="btn" id="noticeCancel" type="button">취소</button><button class="btn primary">저장</button></div>
+</form></dialog>
+<dialog id="leaveDialog" aria-labelledby="leaveHeading"><form id="leaveForm">
+<h2 id="leaveHeading">연차·반차 등록</h2>
+<label for="leavePerson">담당자</label><select class="field" id="leavePerson" required></select>
+<div class="form-grid"><div><label for="leaveStart">시작일</label><input class="field" id="leaveStart" type="date" required></div><div><label for="leaveEnd">종료일</label><input class="field" id="leaveEnd" type="date" required></div></div>
+<div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" type="number" min="0.5" max="366" step="0.5" required></div></div>
+<label for="leaveStatus">휴가원</label><select class="field" id="leaveStatus"><option>미제출</option><option>제출완료</option><option>취소</option></select>
+<p class="feedback" id="leaveError" role="status"></p>
+<div class="actions"><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
+</form></dialog>
+<dialog id="allowanceDialog" aria-labelledby="allowanceHeading"><form id="allowanceForm">
+<h2 id="allowanceHeading">보유 연차 설정</h2>
+<label for="allowancePerson">담당자 이름</label><input id="allowancePerson" class="field" list="leavePeople" required maxlength="60"><datalist id="leavePeople"></datalist>
+<label for="allowanceDays">해당 연도 보유 일수</label><input id="allowanceDays" class="field" type="number" min="0" max="366" step="0.5" required>
+<div class="actions"><button class="btn" id="allowanceCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
 </form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -287,20 +320,21 @@ function applyBoard(data){
  if(data.revision<revision)return;
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
- revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};
+ revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
  if(!choices('project').includes(project))project=choices('project')[0]??'';
  if(chatWindowTask){
   selected=chatWindowTask;
   project=tasks.find(task=>task.id===selected)?.project??project;
  }else if(selected&&!tasks.some(task=>task.id===selected))selected=null;
  updateOptions();drawProjects();openTask(selected,!document.hidden);
+ setLeaveYears();if(!get('leaveView').hidden)renderLeave();
  if(cursor){
   const updated=get('chatInput');
   if(updated){updated.focus();updated.setSelectionRange(...cursor);}
  }
 }
 function editingBoard(){
- return saving||get('dialog').open||get('settings').open||get('noticeDialog').open||!!document.querySelector('.inline-work-editor')||
+ return saving||get('dialog').open||get('settings').open||get('noticeDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
   document.activeElement?.matches('#tasks select');
 }
 async function refresh(force=false){
@@ -322,21 +356,22 @@ async function refresh(force=false){
 }
 async function save(){
  if(!user||saving)return;
- const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos});
+ const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,leaveData});
  const accountId=user.id;
- saving=true;get('app').inert=true;get('feedback').textContent='공용 보드에 저장 중…';
+ const feedback=get('leaveView').hidden?get('feedback'):get('leaveFeedback');
+ saving=true;get('app').inert=true;feedback.textContent='공용 보드에 저장 중…';
  try{
   const {data,error}=await client.rpc('save_work_board',{expected_revision:revision,new_board:snapshot});
   if(user?.id!==accountId)return;
   if(error)throw error;
-  revision=data;get('feedback').textContent='';
+  revision=data;feedback.textContent='';
  }catch(error){
   if(user?.id!==accountId)return;
   const message=error.message?.includes('BOARD_CONFLICT')
    ?'다른 팀원이 먼저 수정했습니다. 최신 업무를 불러왔으니 변경을 다시 적용해 주세요.'
    :'저장하지 못했습니다. 앱과 팀원 권한 설정을 확인한 뒤 다시 시도해 주세요.';
   try{revision=-1;await refresh(true);}catch{revision=-1;}
-  get('feedback').textContent=message;
+  feedback.textContent=message;
   if(get('settings').open)get('settings').close();
  }finally{
   saving=false;get('app').inert=false;
@@ -347,8 +382,11 @@ function clearSession(){
  if(channel){void client.removeChannel(channel);channel=null;}
  user=null;role=null;revision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
+ leaveData={allowances:[],entries:[]};
+ get('boardView').hidden=false;get('leaveView').hidden=true;get('leaveNav').setAttribute('aria-pressed','false');
+ get('leaveNav').classList.remove('current-project');get('leaveNavRow').classList.remove('selected-project');
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings','nicknameDialog','noticeDialog'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog','noticeDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -459,13 +497,15 @@ function drawProjects(){
  projectFit(get('heading')).textContent=project||'등록된 프로젝트 없음';
  get('add').disabled=!project;
  get('projects').replaceChildren(...choices('project').map(name=>{
-  const active=name===project;
+  const active=name===project&&get('leaveView').hidden;
   const item=projectFit(button(name,()=>{
-   if(name===project)return;
+   const wasLeave=!get('leaveView').hidden;
+   showLeave(false);
+   if(name===project){if(wasLeave)drawProjects();return;}
    project=name;resetFilters();openTask(null);drawProjects();
   },active?'project current-project':'project'));
   const row=el('div','',active?'project-row selected-project':'project-row');
-  if(active)item.setAttribute('aria-current','true');
+  if(active&&get('leaveView').hidden)item.setAttribute('aria-current','true');
   row.append(item);
   return row;
  }));
@@ -846,6 +886,106 @@ get('settingsEditor').onsubmit=e=>{
  save();updateOptions();if(followFilter)filter.value=next;
  drawProjects();openTask(selected);closeSettingsEditor();drawSettings();
  get(key==='project'?'settingsAdd':'settingsKind').focus();
+};
+const currentLeaveYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Seoul'}).format(new Date()));
+let leaveData={allowances:[],entries:[]};
+let leaveEditId=null;
+const leaveYear=()=>Number(get('leaveYear').value);
+const leavePeople=()=>leaveData.allowances.filter(row=>row.year===leaveYear());
+function saveLeave(){void save();}
+function showLeave(show){
+ get('leaveView').hidden=!show;get('boardView').hidden=show;
+ get('leaveNav').setAttribute('aria-pressed',String(show));
+ get('leaveNav').classList.toggle('current-project',show);
+ get('leaveNavRow').classList.toggle('selected-project',show);
+ if(show){renderLeave();drawProjects();}
+}
+function leaveRow(values){
+ const row=el('tr');
+ row.append(...values.map(value=>el('td',String(value))));
+ return row;
+}
+function renderLeave(){
+ const year=leaveYear();
+ const records=leaveData.entries.filter(row=>Number(row.start.slice(0,4))===year).sort((a,b)=>b.start.localeCompare(a.start));
+ const allowances=leavePeople();
+ get('allowanceOpen').hidden=role!=='admin';
+ get('leaveAdd').disabled=!allowances.length;
+ get('leaveTotals').replaceChildren(...allowances.map(row=>{
+  const used=records.filter(item=>item.person===row.person&&item.status!=='취소').reduce((sum,item)=>sum+item.days,0);
+  return leaveRow([row.person,row.days,used,row.days-used]);
+ }));
+ get('leaveEntries').replaceChildren(...records.map(record=>{
+  const row=leaveRow([record.person,record.start,record.end,record.type,record.days,record.status]),action=el('td');
+  if(record.status==='취소')row.className='leave-cancelled';
+  action.append(button('편집',()=>editLeave(record)));row.append(action);return row;
+ }));
+ for(const [id,colspan] of [['leaveTotals',4],['leaveEntries',7]]){
+  const target=get(id);
+  if(!target.children.length){const row=leaveRow(['등록된 내용이 없습니다.']);row.children[0].colSpan=colspan;target.append(row);}
+ }
+}
+function editLeave(record){
+ leaveEditId=record?.id??null;
+ get('leaveHeading').textContent=record?'연차·반차 편집':'연차·반차 등록';
+ get('leavePerson').replaceChildren(...leavePeople().map(row=>option(row.person)));
+ if(record)get('leavePerson').value=record.person;
+ get('leaveStart').value=record?.start??'';
+ get('leaveEnd').value=record?.end??'';
+ get('leaveType').value=record?.type??'연차';
+ get('leaveDays').value=record?.days??1;
+ get('leaveStatus').value=record?.status??'미제출';
+ get('leaveError').textContent='';adjustLeaveType();get('leaveDialog').showModal();
+}
+function adjustLeaveType(){
+ const half=get('leaveType').value!=='연차';
+ get('leaveDays').readOnly=half;get('leaveEnd').readOnly=half;
+ if(half){get('leaveDays').value='0.5';get('leaveEnd').value=get('leaveStart').value;}
+ else if(Number(get('leaveDays').value)===.5)get('leaveDays').value='1';
+}
+function setLeaveYears(){
+ const control=get('leaveYear'),previous=Number(control.value);
+ const years=[...new Set([currentLeaveYear-1,currentLeaveYear,currentLeaveYear+1,...leaveData.allowances.map(row=>row.year)])].sort((a,b)=>a-b);
+ control.replaceChildren(...years.map(year=>option(year,year+'년')));
+ control.value=String(years.includes(previous)?previous:currentLeaveYear);
+}
+setLeaveYears();
+get('leaveYear').onchange=renderLeave;
+get('leaveNav').onclick=()=>showLeave(true);
+get('leaveAdd').onclick=()=>editLeave();
+get('leaveCancel').onclick=()=>get('leaveDialog').close();
+get('leaveType').onchange=adjustLeaveType;
+get('leaveStart').oninput=()=>{if(get('leaveEnd').readOnly||!get('leaveEnd').value)get('leaveEnd').value=get('leaveStart').value;};
+get('leaveForm').onsubmit=e=>{
+ e.preventDefault();if(!role||saving)return;const person=get('leavePerson').value,start=get('leaveStart').value,end=get('leaveEnd').value;
+ const type=get('leaveType').value,days=Number(get('leaveDays').value),status=get('leaveStatus').value;
+ if(!leavePeople().some(row=>row.person===person)||!start||end<start||
+    Number(start.slice(0,4))!==leaveYear()||Number(end.slice(0,4))!==leaveYear()||
+    !Number.isFinite(days)||(type==='연차'&&(!Number.isInteger(days)||days<1||days>(Date.parse(end)-Date.parse(start))/86400000+1))){
+  get('leaveError').textContent='선택한 연도 안에서 날짜와 사용 일수를 확인해 주세요. 연차 일수는 날짜 범위 이내의 정수로 입력하세요.';return;
+ }
+ const entry={id:leaveEditId??(globalThis.crypto?.randomUUID?.()??String(Date.now())),person,start,end,type,days,status};
+ const index=leaveData.entries.findIndex(row=>row.id===leaveEditId);
+ if(index<0)leaveData.entries.push(entry);else leaveData.entries[index]=entry;
+ saveLeave();get('leaveDialog').close();renderLeave();
+};
+get('allowanceOpen').onclick=()=>{
+ if(role!=='admin')return;
+ get('leavePeople').replaceChildren(...leavePeople().map(row=>option(row.person)));
+ get('allowanceForm').reset();get('allowanceDialog').showModal();
+};
+get('allowanceCancel').onclick=()=>get('allowanceDialog').close();
+get('allowancePerson').oninput=()=>{
+ const record=leavePeople().find(row=>row.person===get('allowancePerson').value.trim());
+ get('allowanceDays').value=record?.days??'';
+};
+get('allowanceForm').onsubmit=e=>{
+ e.preventDefault();if(role!=='admin'||saving)return;
+ const person=get('allowancePerson').value.trim(),days=Number(get('allowanceDays').value);
+ if(!person||!get('allowanceDays').value||!Number.isFinite(days)||days<0||days>366||!Number.isInteger(days*2))return;
+ const previous=leavePeople().find(row=>row.person===person);
+ if(previous)previous.days=days;else leaveData.allowances.push({year:leaveYear(),person,days});
+ saveLeave();get('allowanceDialog').close();renderLeave();
 };
 void init();
 </script>
