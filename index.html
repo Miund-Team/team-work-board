@@ -2,7 +2,8 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>업무 보드</title>
+<title>PROJECT · 업무 보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous">
 <style>
 :root{font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#23362f;background:#f5f6f2}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #408568;outline-offset:2px}button:disabled{cursor:default;opacity:.5}h1,h2,h3,p,dl,dd{margin:0}.app{display:grid;grid-template-columns:218px minmax(0,1fr);min-height:100dvh}.sidebar{background:#19372e;color:#edf7ef;padding:28px 18px}.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;padding:0 6px 29px}.brand span{background:#d3e7d9;color:#19372e;padding:7px 10px;border-radius:10px}.sidebar h2{font-size:14px;color:#b7cdbf;padding:8px}.project{display:block;text-align:left;width:100%;border:0;background:transparent;color:inherit;padding:10px;border-radius:8px;overflow-wrap:anywhere}.project[aria-pressed=true]{background:#375d4c;font-weight:700}.app-note{font-size:13px;color:#b7cdbf;padding:20px 8px 0}main{padding:32px;width:100%;max-width:1640px;margin:0 auto;min-width:0}.top,.filters,.actions,.detail-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.top,.detail-head{justify-content:space-between}h1{font-size:30px}h2{font-size:21px;overflow-wrap:anywhere}h3{font-size:17px}.muted{color:#536a5e;font-size:14px}.top p{margin-top:6px}.btn{border:1px solid #ccdacf;padding:8px 12px;background:#fff;border-radius:8px}.primary{background:#245541;border-color:#245541;color:white;font-weight:650}.filters{margin:22px 0 12px;align-items:end}.filters label{margin:0 0 5px}.filters>div{flex:1 1 120px;min-width:0}.filters .search{flex:2 1 185px}.field{background:#fff;border:1px solid #ccdacf;border-radius:8px;padding:9px 10px;width:100%;min-width:0}.summary{padding:5px 0 11px}.board{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.board.open{grid-template-columns:minmax(0,1fr) minmax(295px,340px)}.table-wrap,.detail{background:white;border:1px solid #dce5dd;border-radius:12px;min-width:0}.table-wrap{overflow:auto}.tasks{width:100%;border-collapse:collapse;text-align:left}.tasks th,.tasks td{padding:12px 10px;border-bottom:1px solid #e5ebe5;vertical-align:middle}.tasks th{background:#edf3ed;color:#344f42;font-size:14px;white-space:nowrap}.tasks tr:last-child td{border-bottom:0}.tasks td:first-child{min-width:180px}.tasks td{font-size:14px}.tasks tr[data-active=true]{background:#eef6ef}.text-button{border:0;background:transparent;color:#174d38;font-weight:750;text-align:left;padding:0;overflow-wrap:anywhere}.row-project{margin-top:4px}.badge{display:inline-block;white-space:nowrap;padding:3px 8px;border-radius:20px;background:#ecf0eb;color:#43564b;font-size:13px}.badge[data-status="진행 중"]{background:#e3edf7;color:#224a70}.badge[data-status="검토 중"]{background:#fff0d8;color:#704c12}.badge[data-status="완료"]{background:#dfeee2;color:#26573b}.due{white-space:nowrap}.empty{padding:20px}.detail{padding:15px}.detail-head h2{width:100%;font-size:19px}.task-data{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 13px;font-size:14px;margin:14px 0}.task-data dt{color:#536a5e}.task-data dd{overflow-wrap:anywhere}.description{margin:13px 0;white-space:pre-wrap;overflow-wrap:anywhere}.chat{border-top:1px solid #dce5dd;padding-top:13px}.messages{max-height:250px;overflow:auto;padding:8px 0}.message{border-radius:8px;background:#eff4ef;margin:5px 0;padding:9px;overflow-wrap:anywhere}.message time{font-size:12px;color:#536a5e;margin-left:6px}.message p{margin-top:4px;white-space:pre-wrap}label{display:block;font-size:14px;margin:10px 0 4px}.chat .actions{justify-content:end;margin-top:7px}a{color:#18593e}dialog{border:1px solid #ccdacf;border-radius:14px;padding:20px;color:inherit;width:min(610px,94vw);max-height:90dvh}dialog::backdrop{background:#142a2180}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}dialog .actions{justify-content:end;margin-top:15px}.feedback{color:#8f372e;font-size:14px;margin-top:8px}[hidden]{display:none!important}@media(max-width:1200px){.board.open{grid-template-columns:1fr}}@media(max-width:690px){.app{display:block}.sidebar{padding:10px 13px}.brand{padding:0 0 8px}.sidebar h2,.app-note{display:none}nav{display:flex;overflow:auto}.project{width:auto;white-space:nowrap}main{padding:16px}.filters{margin-top:15px}.form-grid{grid-template-columns:1fr}}
 .settings-list{list-style:none;padding:0;margin:12px 0;max-height:35dvh;overflow:auto}.settings-row{display:grid;grid-template-columns:minmax(70px,1fr) auto auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e5ebe5}.settings-row span{overflow-wrap:anywhere}.settings-row small{display:block;margin-top:3px}.settings-editor{border:1px solid #dce5dd;border-radius:8px;padding:10px;margin-top:12px}.settings-editor label:first-child{margin-top:0}.danger{color:#8f372e}
@@ -169,6 +170,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .leave-table th{background:#f1f5f1}.leave-table tr:last-child td{border-bottom:0}
 .leave-table .btn{padding:4px 7px}.leave-cancelled{color:var(--muted);opacity:.75}
 .tasks .status-select{width:106px}
+.sidebar .brand,.sidebar .project,.sidebar .selected-project .current-project{font-size:16px}
+.sidebar .project{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggestions-list{display:grid;gap:10px}
+.suggestion-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.suggestion-card h2{font-size:17px;overflow-wrap:anywhere}
+.suggestion-meta{margin-top:4px}
+.suggestion-body{margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.suggestion-card>.actions{justify-content:flex-end;margin-top:10px}
+.sidebar .brand{justify-content:center;text-align:center;font-size:24px;font-weight:850}
+.menu-divider{height:1px;margin:8px 6px;background:#bfcfc1}
+.menu-divider-label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.menu-divider-label::before{content:"";width:18px;height:1px;background:#bfcfc1;flex:none}
+.menu-divider-controls{display:flex;gap:5px}
+@media(max-width:690px){.menu-divider{flex:0 0 1px;height:24px;margin:6px}}
+:root{font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif}
+button,input,select,textarea{font-family:inherit}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -178,7 +195,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <p class="feedback" id="authNotice" role="status"></p>
 </section>
 <div class="app" id="app" hidden>
-<aside class="sidebar"><div class="brand">업무 보드</div><nav id="projects" aria-label="프로젝트 목록"></nav><div class="leave-nav-row" id="leaveNavRow"><button class="project" id="leaveNav" type="button" aria-pressed="false">연차계획</button></div></aside>
+<aside class="sidebar"><div class="brand">PROJECT</div><nav id="projects" aria-label="업무 보드 메뉴"></nav></aside>
 <main id="boardView">
 <header class="top"><div><h1 id="heading">전체 업무</h1></div><div class="actions"><span class="muted account" id="account"></span><button class="btn" id="nicknameOpen" type="button">닉네임 설정</button><button class="btn" id="logout" type="button">로그아웃</button><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
 <div class="overview">
@@ -211,7 +228,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <section class="leave-section"><h2>연차·반차 내역</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">시작일</th><th scope="col">종료일</th><th scope="col">구분</th><th scope="col">일수</th><th scope="col">휴가원</th><th scope="col">편집</th></tr></thead><tbody id="leaveEntries"></tbody></table></div></section>
 <p class="feedback" id="leaveFeedback" role="status"></p>
 </main>
+<main id="suggestionsView" hidden>
+<header class="top"><h1>건의사항</h1><div class="actions"><button class="btn primary" id="suggestionAdd" type="button">건의사항 작성</button></div></header>
+<section class="suggestions-list" id="suggestionsList" aria-label="건의사항 목록"></section>
+<p class="feedback" id="suggestionsFeedback" role="status"></p>
+</main>
 </div>
+<dialog id="suggestionDialog" aria-labelledby="suggestionDialogHeading"><form id="suggestionForm">
+<h2 id="suggestionDialogHeading">건의사항 작성</h2>
+<label for="suggestionTitle">제목</label><input class="field" id="suggestionTitle" required maxlength="100">
+<label for="suggestionBody">내용</label><textarea class="field" id="suggestionBody" rows="6" required maxlength="3000"></textarea>
+<p class="feedback" id="suggestionError" role="status"></p>
+<div class="actions"><button class="btn" id="suggestionCancel" type="button">취소</button><button class="btn primary" id="suggestionSave">등록</button></div>
+</form></dialog>
 <dialog id="dialog" aria-labelledby="dialogHeading"><form id="taskForm">
 <h2 id="dialogHeading">업무 등록</h2>
 <div class="form-grid">
@@ -257,7 +286,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" type="number" min="0.5" max="366" step="0.5" required></div></div>
 <label for="leaveStatus">휴가원</label><select class="field" id="leaveStatus"><option>미제출</option><option>제출완료</option><option>취소</option></select>
 <p class="feedback" id="leaveError" role="status"></p>
-<div class="actions"><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
+<div class="actions"><button class="btn danger" id="leaveDelete" type="button" hidden>삭제</button><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
 </form></dialog>
 <dialog id="allowanceDialog" aria-labelledby="allowanceHeading"><form id="allowanceForm">
 <h2 id="allowanceHeading">보유 연차 설정</h2>
@@ -293,6 +322,8 @@ let user=null,role=null,revision=-1,channel=null,saving=false,refreshing=false,p
 let readCounts={};
 let statusColors={};
 let projectNotices={},projectMemos={};
+let sidebarOrder=[],suggestions=[],activePage='projects';
+const boardPages=[{key:'leave',label:'연차계획'},{key:'suggestions',label:'건의사항'}];
 const palette={
  gray:['회색','#edf0ed','#43564b'],
  blue:['파랑','#e3edf7','#224a70'],
@@ -320,21 +351,23 @@ function applyBoard(data){
  if(data.revision<revision)return;
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
- revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
+ revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];leaveData=data.board.leaveData??{allowances:[],entries:[]};
  if(!choices('project').includes(project))project=choices('project')[0]??'';
  if(chatWindowTask){
   selected=chatWindowTask;
   project=tasks.find(task=>task.id===selected)?.project??project;
  }else if(selected&&!tasks.some(task=>task.id===selected))selected=null;
  updateOptions();drawProjects();openTask(selected,!document.hidden);
- setLeaveYears();if(!get('leaveView').hidden)renderLeave();
+ setLeaveYears();
+ if(activePage==='suggestions')renderSuggestions();
+ if(activePage==='leave')renderLeave();
  if(cursor){
   const updated=get('chatInput');
   if(updated){updated.focus();updated.setSelectionRange(...cursor);}
  }
 }
 function editingBoard(){
- return saving||get('dialog').open||get('settings').open||get('noticeDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
+ return saving||get('dialog').open||get('settings').open||get('noticeDialog').open||get('suggestionDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
   document.activeElement?.matches('#tasks select');
 }
 async function refresh(force=false){
@@ -356,9 +389,9 @@ async function refresh(force=false){
 }
 async function save(){
  if(!user||saving)return;
- const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,leaveData});
+ const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,leaveData});
  const accountId=user.id;
- const feedback=get('leaveView').hidden?get('feedback'):get('leaveFeedback');
+ const feedback=get(activePage==='suggestions'?'suggestionsFeedback':activePage==='leave'?'leaveFeedback':'feedback');
  saving=true;get('app').inert=true;feedback.textContent='공용 보드에 저장 중…';
  try{
   const {data,error}=await client.rpc('save_work_board',{expected_revision:revision,new_board:snapshot});
@@ -382,11 +415,10 @@ function clearSession(){
  if(channel){void client.removeChannel(channel);channel=null;}
  user=null;role=null;revision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
- leaveData={allowances:[],entries:[]};
- get('boardView').hidden=false;get('leaveView').hidden=true;get('leaveNav').setAttribute('aria-pressed','false');
- get('leaveNav').classList.remove('current-project');get('leaveNavRow').classList.remove('selected-project');
+ leaveData={allowances:[],entries:[]};suggestions=[];sidebarOrder=[];activePage='projects';
+ get('boardView').hidden=false;get('leaveView').hidden=true;get('suggestionsView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings','nicknameDialog','noticeDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -493,24 +525,106 @@ function fitProjectNames(){
  }
 }
 window.addEventListener('resize',fitProjectNames);
+document.fonts?.ready.then(fitProjectNames);
+document.fonts?.addEventListener('loadingdone',fitProjectNames);
+const projectMenuKey=name=>'project:'+name;
+function menuItems(){
+ const projects=choices('project').map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
+ const pages=boardPages.map(item=>({...item,page:item.key}));
+ const items=new Map([...projects,...pages].map(item=>[item.key,item]));
+ const arranged=[];
+ const dividers=new Set();
+ for(const key of sidebarOrder){
+  if(items.has(key)){arranged.push(items.get(key));items.delete(key);}
+  else if(typeof key==='string'&&/^divider:[a-z0-9-]+$/i.test(key)&&!dividers.has(key)){
+   dividers.add(key);arranged.push({key,label:'구분선',page:'divider'});
+  }
+ }
+ for(const item of projects){
+  if(!items.has(item.key))continue;
+  const lastProject=arranged.findLastIndex(row=>row.page==='projects');
+  arranged.splice(lastProject+1,0,item);items.delete(item.key);
+ }
+ arranged.push(...items.values());
+ return arranged;
+}
+function showPage(page){
+ activePage=page;
+ get('boardView').hidden=page!=='projects';
+ get('leaveView').hidden=page!=='leave';
+ get('suggestionsView').hidden=page!=='suggestions';
+ if(page==='leave')renderLeave();
+ if(page==='suggestions')renderSuggestions();
+ drawProjects();
+}
 function drawProjects(){
  projectFit(get('heading')).textContent=project||'등록된 프로젝트 없음';
  get('add').disabled=!project;
- get('projects').replaceChildren(...choices('project').map(name=>{
-  const active=name===project&&get('leaveView').hidden;
-  const item=projectFit(button(name,()=>{
-   const wasLeave=!get('leaveView').hidden;
-   showLeave(false);
-   if(name===project){if(wasLeave)drawProjects();return;}
-   project=name;resetFilters();openTask(null);drawProjects();
-  },active?'project current-project':'project'));
+ get('projects').replaceChildren(...menuItems().map(entry=>{
+  if(entry.page==='divider'){
+   const divider=el('div','','menu-divider');
+   divider.setAttribute('aria-hidden','true');return divider;
+  }
+  const active=entry.page===activePage&&(entry.page!=='projects'||entry.label===project);
+  const item=button(entry.label,()=>{
+   if(entry.page!=='projects'){showPage(entry.page);return;}
+   if(entry.label!==project){project=entry.label;resetFilters();openTask(null);}
+   showPage('projects');
+  },active?'project current-project':'project');
+  item.title=entry.label;
   const row=el('div','',active?'project-row selected-project':'project-row');
-  if(active&&get('leaveView').hidden)item.setAttribute('aria-current','true');
-  row.append(item);
-  return row;
+  if(active)item.setAttribute('aria-current','page');
+  row.append(item);return row;
  }));
  requestAnimationFrame(fitProjectNames);
 }
+let suggestionEditId=null;
+function renderSuggestions(){
+ get('suggestionsList').replaceChildren(...suggestions.map(post=>{
+  const card=el('article','','suggestion-card');
+  card.append(el('h2',post.title),el('p',post.name+' · '+post.date,'muted suggestion-meta'),el('p',post.body,'suggestion-body'));
+  if(user&&post.authorId===user.id){
+   const controls=el('div','','actions');
+   controls.append(button('수정',()=>editSuggestion(post)),button('삭제',()=>deleteSuggestion(post.id),'btn danger'));
+   card.append(controls);
+  }
+  return card;
+ }));
+ const list=get('suggestionsList');
+ if(!list.children.length)list.append(el('p','등록된 건의사항이 없습니다.','muted'));
+}
+function editSuggestion(post){
+ if(!user||saving)return;
+ if(post&&post.authorId!==user.id)return;
+ suggestionEditId=post?.id??null;
+ get('suggestionDialogHeading').textContent=post?'건의사항 수정':'건의사항 작성';
+ get('suggestionSave').textContent=post?'저장':'등록';
+ get('suggestionTitle').value=post?.title??'';get('suggestionBody').value=post?.body??'';
+ get('suggestionError').textContent='';get('suggestionDialog').showModal();
+}
+function deleteSuggestion(id){
+ const post=suggestions.find(item=>item.id===id);
+ if(!user||saving||!post||post.authorId!==user.id)return;
+ if(!window.confirm(`‘${post.title}’ 건의사항을 삭제할까요?`))return;
+ suggestions=suggestions.filter(item=>item.id!==id);renderSuggestions();void save();
+}
+get('suggestionAdd').onclick=()=>editSuggestion();
+get('suggestionCancel').onclick=()=>get('suggestionDialog').close();
+get('suggestionForm').onsubmit=e=>{
+ e.preventDefault();if(!user||saving)return;
+ const title=get('suggestionTitle').value.trim(),body=get('suggestionBody').value.trim();
+ if(!title||!body){get('suggestionError').textContent='제목과 내용을 입력해 주세요.';return;}
+ if(suggestionEditId){
+  const post=suggestions.find(item=>item.id===suggestionEditId);
+  if(!post||post.authorId!==user.id){get('suggestionError').textContent='수정할 글을 찾을 수 없습니다.';return;}
+  post.title=title;post.body=body;
+ }else suggestions.unshift({
+   id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36),
+   authorId:user.id,name:currentNickname()||'팀원',title,body,
+   date:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
+  });
+ get('suggestionDialog').close();renderSuggestions();void save();
+};
 const taskContent=task=>task.description||task.title||'';
 function taskLabel(task){
  const firstLine=taskContent(task).split('\n')[0];
@@ -753,12 +867,55 @@ async function moveProject(name,step){
  if(role!=='admin'||saving)return;
  const projects=choices('project'),index=projects.indexOf(name),next=index+step;
  if(index<0||next<0||next>=projects.length)return;
+ const first=projectMenuKey(projects[index]),second=projectMenuKey(projects[next]);
+ sidebarOrder=menuItems().map(item=>item.key===first?second:item.key===second?first:item.key);
  [projects[index],projects[next]]=[projects[next],projects[index]];
  drawProjects();await save();
  if(get('settings').open&&get('settingsKind').value==='project')drawSettings();
 }
+async function moveMenu(key,step){
+ if(role!=='admin'||saving)return;
+ const items=menuItems(),index=items.findIndex(item=>item.key===key),next=index+step;
+ if(index<0||next<0||next>=items.length)return;
+ [items[index],items[next]]=[items[next],items[index]];
+ sidebarOrder=items.map(item=>item.key);
+ catalog.project=items.filter(item=>item.page==='projects').map(item=>item.label);
+ drawProjects();await save();
+ if(get('settings').open&&get('settingsKind').value==='menu')drawSettings();
+}
+async function changeMenuDivider(key){
+ if(role!=='admin'||saving)return;
+ const items=menuItems();
+ if(key&&!items.some(item=>item.key===key&&item.page==='divider'))return;
+ sidebarOrder=items.filter(item=>item.key!==key).map(item=>item.key);
+ if(!key){
+  const id='divider:'+(globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2));
+  const lastProject=items.findLastIndex(item=>item.page==='projects');
+  sidebarOrder.splice(lastProject<0?sidebarOrder.length:lastProject+1,0,id);
+ }
+ drawProjects();await save();
+ if(get('settings').open&&get('settingsKind').value==='menu')drawSettings();
+}
+function drawMenuSettings(list){
+ const items=menuItems();
+ list.replaceChildren(...items.map((item,index)=>{
+  const row=el('li','','settings-row'),isDivider=item.page==='divider';
+  const name=isDivider?el('span',item.label,'menu-divider-label'):projectFit(el('span',item.label,'settings-project-name'));
+  const up=button('위로',()=>void moveMenu(item.key,-1)),down=button('아래로',()=>void moveMenu(item.key,1));
+  up.setAttribute('aria-label',item.label+' 위로 이동');down.setAttribute('aria-label',item.label+' 아래로 이동');
+  up.disabled=index===0;down.disabled=index===items.length-1;
+  if(isDivider){
+   const controls=el('div','','menu-divider-controls');
+   controls.append(down,button('삭제',()=>void changeMenuDivider(item.key),'btn danger'));
+   row.append(name,up,controls);
+  }else row.append(name,up,down);
+  return row;
+ }));
+ requestAnimationFrame(fitProjectNames);
+}
 function drawSettings(){
  const key=get('settingsKind').value,list=get('settingsList');
+ if(key==='menu'){get('settingsAdd').textContent='구분선 추가';drawMenuSettings(list);return;}
  get('settingsAdd').textContent=key==='project'?'프로젝트 등록':'항목 추가';
  const values=choices(key);
  list.replaceChildren(...values.map((value,index)=>{
@@ -829,7 +986,7 @@ function openSettingsEditor(action,value=''){
  else if(!blocked)get('settingsApply').focus();
 }
 const settingsKind=get('settingsKind');
-settingsKind.replaceChildren(...Object.entries(settingsKinds).map(([key,label])=>option(key,label)));
+settingsKind.replaceChildren(...Object.entries(settingsKinds).map(([key,label])=>option(key,label)),option('menu','메뉴 순서'));
 settingsKind.value='project';
 get('settingsOpen').onclick=()=>{
  settingsKind.value='project';
@@ -837,7 +994,10 @@ get('settingsOpen').onclick=()=>{
 };
 get('settingsClose').onclick=()=>get('settings').close();
 settingsKind.onchange=()=>{closeSettingsEditor();drawSettings();};
-get('settingsAdd').onclick=()=>openSettingsEditor('add');
+get('settingsAdd').onclick=()=>{
+ if(settingsKind.value==='menu'){void changeMenuDivider();return;}
+ openSettingsEditor('add');
+};
 get('settingsName').oninput=()=>requestAnimationFrame(fitProjectNames);
 get('settingsCancel').onclick=closeSettingsEditor;
 get('settingsEditor').onsubmit=e=>{
@@ -864,6 +1024,8 @@ get('settingsEditor').onsubmit=e=>{
  }
  if(key==='project'&&action!=='add'){
   const destination=action==='rename'?next:'';
+  if(destination)sidebarOrder=sidebarOrder.map(key=>key===projectMenuKey(value)?projectMenuKey(destination):key);
+  else sidebarOrder=sidebarOrder.filter(key=>key!==projectMenuKey(value));
   projectNotices=moveProjectNote(projectNotices,value,destination);
   projectMemos=moveProjectNote(projectMemos,value,destination);
  }
@@ -893,13 +1055,6 @@ let leaveEditId=null;
 const leaveYear=()=>Number(get('leaveYear').value);
 const leavePeople=()=>leaveData.allowances.filter(row=>row.year===leaveYear());
 function saveLeave(){void save();}
-function showLeave(show){
- get('leaveView').hidden=!show;get('boardView').hidden=show;
- get('leaveNav').setAttribute('aria-pressed',String(show));
- get('leaveNav').classList.toggle('current-project',show);
- get('leaveNavRow').classList.toggle('selected-project',show);
- if(show){renderLeave();drawProjects();}
-}
 function leaveRow(values){
  const row=el('tr');
  row.append(...values.map(value=>el('td',String(value))));
@@ -927,6 +1082,7 @@ function renderLeave(){
 }
 function editLeave(record){
  leaveEditId=record?.id??null;
+ get('leaveDelete').hidden=!record;
  get('leaveHeading').textContent=record?'연차·반차 편집':'연차·반차 등록';
  get('leavePerson').replaceChildren(...leavePeople().map(row=>option(row.person)));
  if(record)get('leavePerson').value=record.person;
@@ -951,9 +1107,15 @@ function setLeaveYears(){
 }
 setLeaveYears();
 get('leaveYear').onchange=renderLeave;
-get('leaveNav').onclick=()=>showLeave(true);
 get('leaveAdd').onclick=()=>editLeave();
 get('leaveCancel').onclick=()=>get('leaveDialog').close();
+get('leaveDelete').onclick=()=>{
+ if(!user||saving||!leaveEditId)return;
+ const record=leaveData.entries.find(item=>item.id===leaveEditId);
+ if(!record||!window.confirm(`${record.person}님의 ${record.start} ${record.type} 내역을 삭제할까요?`))return;
+ leaveData.entries=leaveData.entries.filter(item=>item.id!==record.id);
+ leaveEditId=null;saveLeave();get('leaveDialog').close();renderLeave();
+};
 get('leaveType').onchange=adjustLeaveType;
 get('leaveStart').oninput=()=>{if(get('leaveEnd').readOnly||!get('leaveEnd').value)get('leaveEnd').value=get('leaveStart').value;};
 get('leaveForm').onsubmit=e=>{
