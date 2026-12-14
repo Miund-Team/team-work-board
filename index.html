@@ -24,7 +24,7 @@
 <div class="app" id="app" hidden>
 <aside class="sidebar"><div class="brand">업무 보드</div><h2>선택한 프로젝트</h2><p class="current-project" id="currentProject"></p><nav id="projects" aria-label="다른 프로젝트 선택"></nav><p class="app-note">공용 업무 보드</p></aside>
 <main>
-<header class="top"><div><h1 id="heading">전체 업무</h1><p class="muted">설계 업무를 등록하고, 업무별로 도면과 검토 의견을 공유하세요.</p></div><div class="actions"><span class="muted account" id="account"></span><button class="btn" id="logout" type="button">로그아웃</button><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
+<header class="top"><div><h1 id="heading">전체 업무</h1><p class="muted">설계 업무를 등록하고, 업무별로 도면과 검토 의견을 공유하세요.</p></div><div class="actions"><span class="muted account" id="account"></span><button class="btn" id="nicknameOpen" type="button">닉네임 설정</button><button class="btn" id="logout" type="button">로그아웃</button><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
 <section class="filters" aria-label="업무 필터">
 <div class="search"><label for="search">업무 검색</label><input id="search" class="field" type="search" placeholder="업무 내용 검색"></div>
 <div><label for="stageFilter">설계 단계</label><select id="stageFilter" class="field"></select></div>
@@ -65,6 +65,12 @@
 </form>
 <div class="actions"><button class="btn" id="settingsClose" type="button">닫기</button></div>
 </dialog>
+<dialog id="nicknameDialog" aria-labelledby="nicknameHeading">
+<form id="nicknameForm"><h2 id="nicknameHeading">닉네임 설정</h2>
+<label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
+<p class="feedback" id="nicknameError" role="status"></p>
+<div class="actions"><button class="btn" id="nicknameCancel" type="button">취소</button><button class="btn primary" id="nicknameSave">저장</button></div>
+</form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const get=id=>document.getElementById(id);
@@ -155,7 +161,7 @@ function clearSession(){
  user=null;role=null;revision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -166,7 +172,7 @@ async function enterBoard(session){
  role=data.role;
  try{readCounts=JSON.parse(localStorage.getItem('work-board-reads:'+user.id))??{};}catch{}
  await refresh(true);
- get('account').textContent=user.email;
+ updateAccountLabel();
  get('settingsOpen').hidden=role!=='admin';get('loginPanel').hidden=true;get('app').hidden=false;
  if(revision<0){clearSession();throw new Error('업무 보드를 불러오지 못했습니다. Supabase 설정을 확인해 주세요.');}
  channel=client.channel('shared-work-board')
@@ -187,12 +193,37 @@ get('loginForm').onsubmit=async e=>{
 get('logout').onclick=async()=>{
  await client.auth.signOut({scope:'local'});clearSession();get('authNotice').textContent='';
 };
+function cleanNickname(value){return typeof value==='string'?value.trim().slice(0,30):'';}
+function currentNickname(){return cleanNickname(user?.user_metadata?.board_nickname);}
+function messageName(message){
+ return cleanNickname(message.displayName)||(message.authorId===user?.id?currentNickname()||'나':'팀원');
+}
+function updateAccountLabel(){get('account').textContent=currentNickname()||user?.email||'';}
+get('nicknameOpen').onclick=()=>{
+ if(!user)return;
+ get('nickname').value=currentNickname();get('nicknameError').textContent='';
+ get('nicknameDialog').showModal();get('nickname').focus();
+};
+get('nicknameCancel').onclick=()=>get('nicknameDialog').close();
+get('nicknameForm').onsubmit=async e=>{
+ e.preventDefault();if(!user||get('nicknameSave').disabled)return;
+ const name=cleanNickname(get('nickname').value),notice=get('nicknameError'),accountId=user.id;
+ if(!name){notice.textContent='이름이나 닉네임을 입력해 주세요.';return;}
+ get('nicknameSave').disabled=true;notice.textContent='';
+ try{
+  const {data,error}=await client.auth.updateUser({data:{board_nickname:name}});
+  if(error||!data?.user)throw new Error('닉네임을 저장하지 못했습니다. 다시 시도해 주세요.');
+  if(user?.id!==accountId)return;
+  user=data.user;updateAccountLabel();get('nicknameDialog').close();openTask(selected,false);
+ }catch(error){notice.textContent=error.message;}
+ finally{get('nicknameSave').disabled=false;}
+};
 async function init(){
  if(!client){
   get('authNotice').textContent='로그인 모듈을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';
   get('loginButton').disabled=true;return;
  }
- client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearSession();});
+ client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')clearSession();else if(event==='USER_UPDATED'&&user&&user.id===session?.user.id){user=session.user;updateAccountLabel();}});
  try{
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
@@ -318,14 +349,14 @@ function drawDetail(){
   if(!t.messages.length)history.append(el('p','이 업무에 첫 메시지를 남겨보세요.','muted'));
   for(const m of t.messages){
    const message=el('article','','message'),text=el('p');appendLinks(text,m.text);
-   message.append(el('strong',m.authorId===user?.id?'나':m.author),el('time',m.time),text);history.append(message);
+   message.append(el('strong',messageName(m)),el('time',m.time),text);history.append(message);
   }
   history.scrollTop=history.scrollHeight;
  }
  send.append(el('button','보내기','btn primary'));form.append(label,input,send);
  form.onsubmit=e=>{
   e.preventDefault();const text=input.value.trim();if(!text)return;
-  t.messages.push({text,authorId:user.id,author:user.email,time:new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})});
+  t.messages.push({text,authorId:user.id,author:user.email,displayName:currentNickname()||'팀원',time:new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})});
   markRead(t);
   drafts.delete(t.id);input.value='';save();messages();drawList();input.focus();
  };
