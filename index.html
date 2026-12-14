@@ -230,6 +230,28 @@ button,input,select,textarea{font-family:inherit}
 .chat-compact-actions .btn{border:0;background:transparent;padding:1px 2px;font-size:12px;color:#4f6459}
 .chat-compact-actions .btn.danger{color:#8b442e}
 .message .chat-edited-time{display:block;text-align:right;margin:4px 0 0;font-size:12px}
+.race-settings{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:10px 0}
+.race-settings label{margin-top:0}.race-setting{width:115px}
+.race-round{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:12px 0;background:#e7f4ed;border:1px solid var(--line);border-radius:12px}
+.race-target{font-size:clamp(26px,4vw,42px);font-weight:850;letter-spacing:.12em;overflow-wrap:anywhere}
+.race-clock{font-size:22px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.race-summary{font-weight:700;margin:10px 0}
+.race-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+.race-player{background:var(--surface);padding:11px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.race-player form{display:flex;gap:5px;margin-top:8px}.race-player form .btn{flex:none;padding:5px}
+.race-words{margin:8px 0 0;padding:0;list-style:none;max-height:240px;overflow:auto}
+.race-word{padding:4px 7px;margin-top:4px;border-radius:6px;background:#eef6ef;overflow-wrap:anywhere}.race-word.duplicate{background:#fbdedb;color:#8a3029}
+.race-feedback{min-height:1.4em;margin-top:5px;font-size:13px}
+.race-chat{margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.race-chat h2{font-size:17px}
+.race-chat-log{max-height:250px;overflow:auto;margin:8px 0}
+.race-chat-form{display:grid;grid-template-columns:minmax(105px,150px) minmax(0,1fr) auto;align-items:end;gap:8px}
+.race-chat-form label{margin-top:0}.race-chat-form .btn{white-space:nowrap}
+@media(max-width:530px){.race-chat-form{grid-template-columns:1fr auto}.race-chat-author{grid-column:1/-1}}
+.race-chat-form{grid-template-columns:minmax(0,1fr) auto}
+.race-roster{margin:8px 0}
+.race-answer-form{display:flex;align-items:end;gap:8px;margin:10px 0}
+.race-answer-form>div{min-width:0;flex:1}.race-answer-form .btn{white-space:nowrap}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -290,6 +312,31 @@ button,input,select,textarea{font-family:inherit}
 <section class="resource-list" id="resourceList" aria-label="공유 자료 목록"></section>
 <p class="feedback" id="resourcesFeedback" role="status"></p>
 </main>
+<main id="racingView" hidden>
+<header class="top"><h1>초성레이싱</h1></header>
+<div class="race-settings">
+ <button class="btn primary" id="raceJoin" type="button">참가하기</button><button class="btn" id="raceLeave" type="button">참가 취소</button>
+ <div class="race-setting"><label for="raceLength">글자 수</label><input id="raceLength" class="field" type="number" min="1" max="12" step="1" value="2"></div>
+ <div class="race-setting"><label for="raceCount">참가 인원</label><select id="raceCount" class="field"></select></div>
+ <div class="race-setting"><label for="raceSeconds">게임 시간(초)</label><input id="raceSeconds" class="field" type="number" min="1" max="300" step="1" value="40"></div>
+ <button id="raceStart" class="btn primary" type="button">시작</button><button id="raceStop" class="btn" type="button">중지</button><button id="raceRestart" class="btn" type="button">다시 시작</button><button id="raceReset" class="btn" type="button">초기화</button>
+</div>
+<p id="raceRoster" class="muted race-roster"></p>
+<div class="race-round"><div><p class="muted">초성</p><div class="race-target" id="raceTarget">—</div></div><div><p class="muted">남은 시간</p><div class="race-clock" id="raceClock">—</div></div></div>
+<p class="race-summary" id="raceSummary" role="status"></p>
+<p class="feedback" id="raceError" role="status"></p>
+<form class="race-answer-form" id="raceAnswerForm"><div><label for="raceAnswer">내 답안</label><input id="raceAnswer" class="field" placeholder="초성에 맞는 단어" maxlength="12" required></div><button id="raceSendAnswer" class="btn primary">답안 제출</button></form>
+<div class="race-players" id="racePlayers"></div>
+<section class="race-chat" aria-labelledby="raceChatTitle">
+ <h2 id="raceChatTitle">초성레이싱 채팅</h2>
+ <div class="race-chat-log" id="raceChatLog" role="log" aria-label="초성레이싱 채팅 내역"></div>
+ <form class="race-chat-form" id="raceChatForm">
+  <div><label for="raceChatMessage">메시지</label><input class="field" id="raceChatMessage" required maxlength="1000" placeholder="로그인 계정으로 메시지 보내기"></div>
+  <button class="btn primary">보내기</button>
+ </form>
+</section>
+</main>
+
 </div>
 <dialog id="resourceDialog" aria-labelledby="resourceDialogHeading"><form id="resourceForm">
 <h2 id="resourceDialogHeading">자료 공유</h2>
@@ -392,7 +439,8 @@ let sidebarOrder=[],suggestions=[],resources=[],activePage='projects',boardAlert
 const boardPages=[
  {key:'leave',label:'연차계획',icon:['M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2']},
  {key:'suggestions',label:'건의사항',icon:['M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z','M8 9h8m-8 4h5']},
- {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']}
+ {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']},
+ {key:'racing',label:'초성레이싱',icon:['M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0']}
 ];
 const palette={
  gray:['회색','#edf0ed','#43564b'],
@@ -491,7 +539,7 @@ function clearSession(){
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
- get('boardView').hidden=false;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;
+ get('boardView').hidden=false;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;resetRacing();
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
 }
@@ -644,9 +692,11 @@ function showPage(page){
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
+ get('racingView').hidden=page!=='racing';
  if(page==='leave')renderLeave();
  if(page==='suggestions')renderSuggestions();
  if(page==='resources')renderResources();
+ if(page==='racing'){renderRacing();void refreshRacing();}
  if(role==='admin'&&!saving&&(page==='leave'||page==='suggestions')&&boardAlerts[page]){
   boardAlerts={...boardAlerts,[page]:false};void save();
  }
@@ -1472,6 +1522,148 @@ get('allowanceForm').onsubmit=e=>{
  if(previous)previous.days=days;else leaveData.allowances.push({year:leaveYear(),person,days});
  saveLeave();get('allowanceDialog').close();renderLeave();
 };
+const raceFeedback={
+ RACING_JOIN_UNAVAILABLE:'경기 중이거나 참가자 자리가 찼습니다.',
+ RACING_GAME_RUNNING:'게임이 진행 중입니다.',
+ RACING_HOST_REQUIRED:'진행자 또는 관리자만 게임을 조작할 수 있습니다.',
+ RACING_INVALID_SETTINGS:'참가자가 2명 이상인지, 인원·글자 수·시간 설정이 맞는지 확인해 주세요.',
+ RACING_ROUND_CLOSED:'이 라운드는 종료됐습니다.',
+ RACING_JOIN_REQUIRED:'먼저 참가해 주세요.',
+ RACING_WRONG_ANSWER:'초성 또는 글자 수가 맞지 않습니다.',
+ RACING_ANSWER_LIMIT:'이번 경기에서 입력 가능한 30개를 모두 사용했습니다.',
+ RACING_CHAT_AUTHOR_REQUIRED:'본인이 쓴 메시지만 수정하거나 삭제할 수 있습니다.'
+};
+let raceState=null,raceBusy=false,raceLoading=false,raceEpoch=0,raceEdit=null;
+const raceDate=new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Seoul'});
+const raceIsRunning=()=>raceState?.round?.status==='running'&&Date.parse(raceState.round.deadline)>Date.now();
+function resetRacing(){
+ raceEpoch++;raceState=null;raceEdit=null;raceBusy=false;raceLoading=false;
+ get('raceChatMessage').value='';get('raceAnswer').value='';get('raceError').textContent='';
+}
+function receiveRacing(state){
+ if(JSON.stringify(state)===JSON.stringify(raceState))return;
+ raceState=state;renderRacing();
+}
+async function refreshRacing(){
+ if(!user||activePage!=='racing'||raceLoading||raceBusy)return;
+ const epoch=raceEpoch;
+ raceLoading=true;
+ try{
+  const {data,error}=await client.from('work_board_racing').select('game').eq('id',1).single();
+  if(epoch!==raceEpoch)return;
+  if(error)throw error;
+  receiveRacing(data.game);
+ }catch{
+  if(epoch===raceEpoch)get('raceError').textContent='초성레이싱을 불러오지 못했습니다. 잠시 후 다시 연결합니다.';
+ }finally{if(epoch===raceEpoch)raceLoading=false;}
+}
+async function raceAction(action,details={}){
+ if(!user||raceBusy)return false;
+ const epoch=++raceEpoch;
+ raceLoading=false;raceBusy=true;get('raceError').textContent='';
+ try{
+  const {data,error}=await client.rpc('play_work_board_racing',{action,details});
+  if(epoch!==raceEpoch)return false;
+  if(error)throw error;
+  receiveRacing(data);return true;
+ }catch(error){
+  if(epoch===raceEpoch)get('raceError').textContent=raceFeedback[error.message]??'처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  return false;
+ }finally{if(epoch===raceEpoch)raceBusy=false;}
+}
+function renderRaceClock(){
+ const round=raceState?.round,running=raceIsRunning();
+ const remaining=running?Math.max(0,Math.ceil((Date.parse(round.deadline)-Date.now())/1000)):0;
+ get('raceClock').textContent=round?remaining+'초':'—';
+ const participants=round?.players??raceState?.players??[],answers=round?.answers??[];
+ const joined=raceState?.players.some(player=>player.id===user?.id),host=!!user&&(role==='admin'||raceState?.host===user.id);
+ get('raceJoin').disabled=!raceState||running||joined;
+ get('raceLeave').disabled=!joined||running;
+ get('raceStart').disabled=!host||running||!raceState||raceState.players.length<2;
+ get('raceRestart').disabled=!host||!round||raceState.players.length<2;
+ get('raceStop').disabled=!host||!running;
+ get('raceReset').disabled=!host||!round;
+ get('raceAnswer').disabled=!running||!joined;
+ get('raceSendAnswer').disabled=!running||!joined;
+ for(const id of ['raceLength','raceCount','raceSeconds'])get(id).disabled=!host||running;
+ if(round?.status==='running'&&!running&&participants.length){
+  const scores=participants.map(player=>answers.filter(answer=>answer.authorId===player.id&&!answer.duplicate).length);
+  const best=Math.max(...scores),winners=participants.filter((player,index)=>scores[index]===best).map(player=>player.name);
+  get('raceSummary').textContent=(winners.length>1?'공동 우승: ':'우승: ')+winners.join(', ')+' ('+best+'점)';
+ }else get('raceSummary').textContent=running?'자기 계정으로 초성에 맞는 단어를 입력하세요.':round?'게임이 중지되었습니다.':'참가 후 진행자가 게임을 시작할 수 있습니다.';
+}
+function renderRacing(){
+ const round=raceState?.round,participants=round?.players??raceState?.players??[],answers=round?.answers??[];
+ get('raceTarget').textContent=round?.target??'—';
+ const roster=raceState?.players??[];
+ get('raceRoster').textContent=roster.length?'참가자: '+roster.map(player=>player.name+(player.id===raceState.host?' (진행자)':'')).join(', '):'참가자가 없습니다.';
+ get('racePlayers').replaceChildren(...participants.map(player=>{
+  const card=el('section','','race-player'),entries=answers.filter(answer=>answer.authorId===player.id),words=el('ul','','race-words');
+  for(const answer of entries)words.append(el('li',answer.word+(answer.duplicate?' · 중복':''),answer.duplicate?'race-word duplicate':'race-word'));
+  card.append(el('strong',player.name),el('p',entries.filter(answer=>!answer.duplicate).length+'점','race-summary'),words);
+  return card;
+ }));
+ renderRaceClock();renderRacingChat();
+}
+function renderRacingChat(){
+ const log=get('raceChatLog'),messages=raceState?.chat??[],colors=chatAuthorColors(messages);
+ if(raceEdit&&!messages.some(message=>message.id===raceEdit.id&&message.authorId===user?.id))raceEdit=null;
+ log.replaceChildren(...messages.map(message=>{
+  const bubble=el('article','','message'),body=el('p');
+  const [background,edge]=colors.get(message.authorId);
+  bubble.style.setProperty('--chat-message-bg',background);bubble.style.setProperty('--chat-message-edge',edge);
+  appendLinks(body,message.text);
+  bubble.append(el('strong',message.name),el('time',raceDate.format(new Date(message.time))),body);
+  if(message.editedAt)bubble.append(el('time','수정 '+raceDate.format(new Date(message.editedAt)),'chat-edited-time'));
+  if(message.authorId!==user?.id)return bubble;
+  if(raceEdit?.id===message.id){
+   const form=el('form','','chat-message-editor'),input=el('textarea','','field'),actions=el('div','','chat-message-actions');
+   input.rows=2;input.required=true;input.maxLength=1000;input.value=raceEdit.text;
+   input.setAttribute('aria-label','채팅 내용 수정');input.oninput=()=>{if(raceEdit)raceEdit.text=input.value;};
+   actions.append(button('취소',()=>{raceEdit=null;renderRacingChat();}),el('button','저장','btn primary'));
+   form.append(input,actions);body.hidden=true;bubble.append(form);
+   form.onsubmit=async e=>{
+    e.preventDefault();const text=input.value.trim();if(!text)return;
+    if(await raceAction('chat_edit',{id:message.id,text})){raceEdit=null;renderRacingChat();}
+   };
+  }else{
+   const actions=el('div','','chat-message-actions chat-compact-actions');
+   actions.append(button('수정',()=>{
+    raceEdit={id:message.id,text:message.text};renderRacingChat();
+    get('raceChatLog').querySelector('.chat-message-editor textarea')?.focus();
+   }),button('삭제',async()=>{
+    if(window.confirm('이 채팅 메시지를 삭제할까요?'))await raceAction('chat_delete',{id:message.id});
+   },'btn danger'));
+   bubble.append(actions);
+  }
+  return bubble;
+ }));
+ if(!messages.length)log.append(el('p','아직 채팅 메시지가 없습니다.','muted'));
+ if(!raceEdit)log.scrollTop=log.scrollHeight;
+}
+function raceSettings(){
+ return {length:Number(get('raceLength').value),capacity:Number(get('raceCount').value),seconds:Number(get('raceSeconds').value)};
+}
+get('raceCount').replaceChildren(...Array.from({length:7},(_,i)=>option(String(i+2),String(i+2))));
+get('raceCount').value='3';
+get('raceJoin').onclick=()=>void raceAction('join');
+get('raceLeave').onclick=()=>void raceAction('leave');
+get('raceStart').onclick=()=>void raceAction('start',raceSettings());
+get('raceRestart').onclick=()=>void raceAction('restart',raceSettings());
+get('raceStop').onclick=()=>void raceAction('stop');
+get('raceReset').onclick=()=>void raceAction('reset');
+get('raceAnswerForm').onsubmit=async e=>{
+ e.preventDefault();const input=get('raceAnswer'),text=input.value.trim(),roundId=raceState?.round?.id;
+ if(text&&roundId&&await raceAction('answer',{text,roundId})){input.value='';input.focus();}
+};
+get('raceChatForm').onsubmit=async e=>{
+ e.preventDefault();const input=get('raceChatMessage'),text=input.value.trim();
+ if(text&&await raceAction('chat',{text})){input.value='';input.focus();}
+};
+setInterval(()=>{
+ if(activePage==='racing'&&user){renderRaceClock();void refreshRacing();}
+},1000);
+
 void init();
 </script>
 </html>
