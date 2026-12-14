@@ -194,6 +194,34 @@ button,input,select,textarea{font-family:inherit}
 .leave-search{display:flex;align-items:end;gap:8px;margin:8px 0 10px}
 .leave-search>div{flex:1;min-width:0;max-width:360px}
 .leave-search label{margin-top:0}
+.message{
+ background:var(--chat-message-bg,#e9f5ef);
+ border-inline-start:3px solid var(--chat-message-edge,#9bcbb3);
+}
+.resource-filters>.search{max-width:430px}
+.resource-filters>div:not(.search){max-width:200px}
+.resource-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.resource-card{display:grid;align-content:start;gap:7px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+.resource-card h2{font-size:17px;overflow-wrap:anywhere}
+.resource-category{justify-self:start;padding:3px 8px;border-radius:20px;background:#e5effb;color:#294e74;font-size:13px}
+.resource-meta,.resource-note{overflow-wrap:anywhere}.resource-note{white-space:pre-wrap}
+.resource-card .actions{justify-content:space-between;margin-top:3px}
+.resource-card .actions .actions{margin-top:0}
+.resource-open{font-size:14px}
+@media(max-width:740px){.resource-list{grid-template-columns:1fr}}
+.sidebar .project.has-icon{display:flex;align-items:center;gap:7px}
+.menu-graphic{display:block;flex:0 0 19px;width:19px;height:19px;color:inherit}
+.has-icon .project-menu-label{letter-spacing:.025em}
+.suggestion-comments{margin-top:12px;padding-top:9px;border-top:1px solid var(--line)}
+.suggestion-comments h3{font-size:14px}
+.suggestion-comment{margin-top:7px;padding:7px 9px;background:#f2f7f3;border-radius:8px;overflow-wrap:anywhere}
+.suggestion-comment p{margin-top:4px;white-space:pre-wrap}
+.suggestion-comment-form{display:flex;align-items:center;gap:7px;margin-top:8px}
+.suggestion-comment-form .btn{flex:none}
+.suggestion-comment-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:5px}
+.suggestion-comment-actions .btn{font-size:13px;padding:3px 7px}
+.suggestion-comment-editor{margin-top:6px}
+.suggestion-comment-editor textarea{display:block;resize:vertical}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -243,7 +271,27 @@ button,input,select,textarea{font-family:inherit}
 <section class="suggestions-list" id="suggestionsList" aria-label="건의사항 목록"></section>
 <p class="feedback" id="suggestionsFeedback" role="status"></p>
 </main>
+<main id="resourcesView" hidden>
+<header class="top"><h1>자료공유</h1><div class="actions"><button class="btn primary" id="resourceAdd" type="button">자료 등록</button></div></header>
+<div class="filters resource-filters">
+<div class="search"><label for="resourceSearch">자료 검색</label><input class="field" id="resourceSearch" type="search" placeholder="제목, 내용, 공유한 사람"></div>
+<div><label for="resourceFilter">자료 분류</label><select class="field" id="resourceFilter"></select></div>
+<button class="btn" id="resourceReset" type="button">초기화</button>
 </div>
+<p class="summary muted" id="resourceCount" aria-live="polite"></p>
+<section class="resource-list" id="resourceList" aria-label="공유 자료 목록"></section>
+<p class="feedback" id="resourcesFeedback" role="status"></p>
+</main>
+</div>
+<dialog id="resourceDialog" aria-labelledby="resourceDialogHeading"><form id="resourceForm">
+<h2 id="resourceDialogHeading">자료 공유</h2>
+<label for="resourceTitle">제목 *</label><input class="field" id="resourceTitle" maxlength="120" required>
+<label for="resourceUrl">링크 *</label><input class="field" id="resourceUrl" type="url" maxlength="2000" required placeholder="https://…">
+<label for="resourceCategory">분류</label><select class="field" id="resourceCategory"></select>
+<label for="resourceNote">추천 이유 또는 참고 내용</label><textarea class="field" id="resourceNote" rows="4" maxlength="2000"></textarea>
+<p class="feedback" id="resourceError" role="status"></p>
+<div class="actions"><button class="btn" id="resourceCancel" type="button">취소</button><button class="btn primary" id="resourceSave">공유하기</button></div>
+</form></dialog>
 <dialog id="suggestionDialog" aria-labelledby="suggestionDialogHeading"><form id="suggestionForm">
 <h2 id="suggestionDialogHeading">건의사항 작성</h2>
 <label for="suggestionTitle">제목</label><input class="field" id="suggestionTitle" required maxlength="100">
@@ -332,8 +380,12 @@ let user=null,role=null,revision=-1,channel=null,saving=false,refreshing=false,p
 let readCounts={};
 let statusColors={};
 let projectNotices={},projectMemos={};
-let sidebarOrder=[],suggestions=[],activePage='projects',boardAlerts={};
-const boardPages=[{key:'leave',label:'연차계획'},{key:'suggestions',label:'건의사항'}];
+let sidebarOrder=[],suggestions=[],resources=[],activePage='projects',boardAlerts={};
+const boardPages=[
+ {key:'leave',label:'연차계획',icon:['M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2']},
+ {key:'suggestions',label:'건의사항',icon:['M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z','M8 9h8m-8 4h5']},
+ {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']}
+];
 const palette={
  gray:['회색','#edf0ed','#43564b'],
  blue:['파랑','#e3edf7','#224a70'],
@@ -361,15 +413,16 @@ function applyBoard(data){
  if(data.revision<revision)return;
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
- revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];boardAlerts=data.board.boardAlerts??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
+ revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];resources=data.board.resources??[];boardAlerts=data.board.boardAlerts??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
  if(!choices('project').includes(project))project=choices('project')[0]??'';
  if(chatWindowTask){
   selected=chatWindowTask;
   project=tasks.find(task=>task.id===selected)?.project??project;
  }else if(selected&&!tasks.some(task=>task.id===selected))selected=null;
  updateOptions();drawProjects();openTask(selected,!document.hidden);
- setLeaveYears();
  if(activePage==='suggestions')renderSuggestions();
+ setLeaveYears();
+ if(activePage==='resources')renderResources();
  if(activePage==='leave')renderLeave();
  if(cursor){
   const updated=get('chatInput');
@@ -377,7 +430,7 @@ function applyBoard(data){
  }
 }
 function editingBoard(){
- return saving||get('dialog').open||get('settings').open||get('noticeDialog').open||get('suggestionDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
+ return saving||get('dialog').open||get('settings').open||get('noticeDialog').open||get('suggestionDialog').open||get('resourceDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
   document.activeElement?.matches('#tasks select');
 }
 async function refresh(force=false){
@@ -399,9 +452,9 @@ async function refresh(force=false){
 }
 async function save(){
  if(!user||saving)return;
- const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,boardAlerts,leaveData});
+ const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,resources,boardAlerts,leaveData});
  const accountId=user.id;
- const feedback=get(activePage==='suggestions'?'suggestionsFeedback':activePage==='leave'?'leaveFeedback':'feedback');
+ const feedback=get(activePage==='suggestions'?'suggestionsFeedback':activePage==='resources'?'resourcesFeedback':activePage==='leave'?'leaveFeedback':'feedback');
  saving=true;get('app').inert=true;feedback.textContent='공용 보드에 저장 중…';
  try{
   const {data,error}=await client.rpc('save_work_board',{expected_revision:revision,new_board:snapshot});
@@ -425,10 +478,11 @@ function clearSession(){
  if(channel){void client.removeChannel(channel);channel=null;}
  user=null;role=null;revision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
- leaveData={allowances:[],entries:[]};suggestions=[];sidebarOrder=[];boardAlerts={};activePage='projects';
- get('boardView').hidden=false;get('leaveView').hidden=true;get('suggestionsView').hidden=true;
+ leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
+ suggestionCommentDrafts.clear();
+ get('boardView').hidden=false;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -462,6 +516,21 @@ get('logout').onclick=async()=>{
 };
 function cleanNickname(value){return typeof value==='string'?value.trim().slice(0,30):'';}
 function currentNickname(){return cleanNickname(user?.user_metadata?.board_nickname);}
+const chatAuthorPalette=[
+ ['#e4f4eb','#70ae90'],['#e8effb','#819dcb'],['#fff2d9','#d3a457'],
+ ['#f5e9f8','#b393c3'],['#fce9e6','#cf9487'],['#e1f4f5','#6aaeb2'],
+ ['#f0f4db','#a7b670'],['#f8e9f0','#c98eaa']
+];
+function chatAuthorColors(messages){
+ const colors=new Map();
+ for(const message of messages){
+  const key=message.authorId||message.author||message.displayName||'team';
+  if(colors.has(key))continue;
+  const index=colors.size,hue=Math.round((index*137.508)%360);
+  colors.set(key,chatAuthorPalette[index]??[`hsl(${hue} 55% 92%)`,`hsl(${hue} 34% 63%)`]);
+ }
+ return colors;
+}
 function messageName(message){
  return cleanNickname(message.displayName)||(message.authorId===user?.id?currentNickname()||'나':'팀원');
 }
@@ -563,12 +632,26 @@ function showPage(page){
  get('boardView').hidden=page!=='projects';
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
+ get('resourcesView').hidden=page!=='resources';
  if(page==='leave')renderLeave();
  if(page==='suggestions')renderSuggestions();
+ if(page==='resources')renderResources();
  if(role==='admin'&&!saving&&(page==='leave'||page==='suggestions')&&boardAlerts[page]){
   boardAlerts={...boardAlerts,[page]:false};void save();
  }
  drawProjects();
+}
+function menuGraphic(paths){
+ const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');
+ for(const [key,value] of Object.entries({
+  class:'menu-graphic',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',
+  'stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'
+ }))icon.setAttribute(key,value);
+ for(const shape of paths){
+  const line=document.createElementNS(ns,'path');
+  line.setAttribute('d',shape);icon.append(line);
+ }
+ return icon;
 }
 function drawProjects(){
  projectFit(get('heading')).textContent=project||'등록된 프로젝트 없음';
@@ -585,9 +668,15 @@ function drawProjects(){
    showPage('projects');
   },active?'project current-project':'project');
   item.title=entry.label;
-  if((entry.page==='leave'||entry.page==='suggestions')&&boardAlerts[entry.page]){
+  const hasNew=(entry.page==='leave'||entry.page==='suggestions')&&boardAlerts[entry.page];
+  if(entry.icon||hasNew)item.replaceChildren(el('span',entry.label,'project-menu-label'));
+  if(entry.icon){
+   item.classList.add('has-icon');
+   item.prepend(menuGraphic(entry.icon));
+  }
+  if(hasNew){
    item.classList.add('has-new');
-   item.replaceChildren(el('span',entry.label,'project-menu-label'),el('span','NEW!','board-new'));
+   item.append(el('span','NEW!','board-new'));
    item.setAttribute('aria-label',entry.label+' · 새 변경 사항');
   }
   const row=el('div','',active?'project-row selected-project':'project-row');
@@ -597,6 +686,71 @@ function drawProjects(){
  requestAnimationFrame(fitProjectNames);
 }
 let suggestionEditId=null;
+const suggestionCommentDrafts=new Map();
+function suggestionComments(post){
+ const comments=Array.isArray(post.comments)?post.comments:[],panel=el('section','','suggestion-comments');
+ panel.setAttribute('aria-label',post.title+' 댓글');
+ panel.append(el('h3','댓글 '+comments.length));
+ for(const comment of comments){
+  panel.append(suggestionComment(post,comment));
+ }
+ if(!user)return panel;
+ const form=el('form','','suggestion-comment-form'),field=el('input','','field');
+ field.setAttribute('aria-label',post.title+' 댓글 작성');
+ field.id='suggestion-comment-'+post.id;field.placeholder='댓글을 입력하세요';
+ field.value=suggestionCommentDrafts.get(post.id)??'';field.required=true;field.maxLength=1000;
+ field.oninput=()=>suggestionCommentDrafts.set(post.id,field.value);
+ form.append(field,el('button','댓글 등록','btn primary'));
+ form.onsubmit=async e=>{
+  e.preventDefault();if(!user||saving)return;
+  const current=suggestions.find(entry=>entry.id===post.id),body=field.value.trim();
+  if(!current||!body)return;
+  current.comments=[...(current.comments??[]),{
+   id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),
+   authorId:user.id,name:currentNickname()||'팀원',body,
+   date:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
+  }];
+  suggestionCommentDrafts.delete(post.id);await markSuggestionsChanged();
+  get(field.id)?.focus();
+ };
+ panel.append(form);return panel;
+}
+function suggestionComment(post,comment){
+ const item=el('article','','suggestion-comment'),body=el('p',comment.body);
+ item.append(el('strong',comment.name),el('span',' · '+comment.date,'muted'),body);
+ if(!user||comment.authorId!==user.id)return item;
+ const actions=el('div','','suggestion-comment-actions');
+ const form=el('form','','suggestion-comment-editor'),input=el('textarea','','field'),editActions=el('div','','suggestion-comment-actions');
+ form.hidden=true;input.required=true;input.maxLength=1000;input.rows=2;
+ input.setAttribute('aria-label','댓글 내용 수정');
+ function currentComment(){
+  const current=suggestions.find(entry=>entry.id===post.id);
+  const saved=current?.comments?.find(entry=>entry.id===comment.id);
+  return user&&saved?.authorId===user.id?{current,saved}:null;
+ }
+ function toggleEdit(editing){
+  form.hidden=!editing;actions.hidden=editing;body.hidden=editing;
+  if(editing){input.value=body.textContent;input.focus();}
+  else edit.focus();
+ }
+ const edit=button('수정',()=>{if(!saving&&currentComment())toggleEdit(true);});
+ actions.append(edit,button('삭제',()=>{
+  const match=currentComment();
+  if(!match||saving||!window.confirm('이 댓글을 삭제할까요?'))return;
+  match.current.comments=match.current.comments.filter(entry=>entry.id!==comment.id);
+  void markSuggestionsChanged();
+ },'btn danger'));
+ editActions.append(button('취소',()=>toggleEdit(false)),el('button','저장','btn primary'));
+ form.append(input,editActions);
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const match=currentComment(),text=input.value.trim();
+  if(!match||saving||!text)return;
+  if(text===match.saved.body){toggleEdit(false);return;}
+  match.saved.body=text;void markSuggestionsChanged();
+ };
+ item.append(actions,form);return item;
+}
 function renderSuggestions(){
  get('suggestionsList').replaceChildren(...suggestions.map(post=>{
   const card=el('article','','suggestion-card');
@@ -606,7 +760,7 @@ function renderSuggestions(){
    controls.append(button('수정',()=>editSuggestion(post)),button('삭제',()=>deleteSuggestion(post.id),'btn danger'));
    card.append(controls);
   }
-  return card;
+  card.append(suggestionComments(post));return card;
  }));
  const list=get('suggestionsList');
  if(!list.children.length)list.append(el('p','등록된 건의사항이 없습니다.','muted'));
@@ -624,11 +778,11 @@ function deleteSuggestion(id){
  const post=suggestions.find(item=>item.id===id);
  if(!user||saving||!post||post.authorId!==user.id)return;
  if(!window.confirm(`‘${post.title}’ 건의사항을 삭제할까요?`))return;
- suggestions=suggestions.filter(item=>item.id!==id);markSuggestionsChanged();
+ suggestions=suggestions.filter(item=>item.id!==id);suggestionCommentDrafts.delete(id);void markSuggestionsChanged();
 }
 function markSuggestionsChanged(){
  boardAlerts={...boardAlerts,suggestions:true};
- renderSuggestions();drawProjects();void save();
+ renderSuggestions();drawProjects();return save();
 }
 get('suggestionAdd').onclick=()=>editSuggestion();
 get('suggestionCancel').onclick=()=>get('suggestionDialog').close();
@@ -645,7 +799,77 @@ get('suggestionForm').onsubmit=e=>{
    authorId:user.id,name:currentNickname()||'팀원',title,body,
    date:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
   });
- get('suggestionDialog').close();markSuggestionsChanged();
+ get('suggestionDialog').close();void markSuggestionsChanged();
+};
+const resourceCategories=['설계·레퍼런스','법규·기준','마감·자재','업무 도구','읽을거리','기타'];
+let resourceEditId=null;
+get('resourceCategory').replaceChildren(...resourceCategories.map(name=>option(name)));
+get('resourceFilter').replaceChildren(option('','전체'),...resourceCategories.map(name=>option(name)));
+function safeResourceUrl(value){
+ try{
+  const url=new URL(value);
+  return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url:null;
+ }catch{return null;}
+}
+function renderResources(){
+ const query=get('resourceSearch').value.trim().toLowerCase();
+ const terms=query?query.split(/\s+/):[],category=get('resourceFilter').value;
+ const visible=resources.filter(item=>{
+  const text=[item.title,item.note,item.name,item.category,item.url].join(' ').toLowerCase();
+  return (!category||item.category===category)&&terms.every(term=>text.includes(term));
+ });
+ get('resourceCount').textContent=visible.length+'개 자료';
+ const list=get('resourceList');
+ list.replaceChildren(...visible.map(item=>{
+  const card=el('article','','resource-card'),url=safeResourceUrl(item.url);
+  card.append(el('span',item.category,'resource-category'),el('h2',item.title),el('p',[url?.hostname,item.name,item.date].filter(Boolean).join(' · '),'muted resource-meta'));
+  if(item.note)card.append(el('p',item.note,'resource-note'));
+  const actions=el('div','','actions');
+  if(url){const link=el('a','링크 열기','resource-open');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
+  if(user&&item.authorId===user.id){
+   const own=el('div','','actions');
+   own.append(button('수정',()=>editResource(item)),button('삭제',()=>removeResource(item.id),'btn danger'));
+   actions.append(own);
+  }
+  card.append(actions);return card;
+ }));
+ if(!visible.length)list.append(el('p',query||category?'조건에 맞는 자료가 없습니다.':'공유한 자료가 없습니다.','muted'));
+}
+function editResource(item){
+ if(!user||saving||(item&&item.authorId!==user.id))return;
+ resourceEditId=item?.id??null;
+ get('resourceDialogHeading').textContent=item?'자료 수정':'자료 공유';
+ get('resourceSave').textContent=item?'저장':'공유하기';
+ get('resourceTitle').value=item?.title??'';get('resourceUrl').value=item?.url??'';
+ get('resourceCategory').value=item?.category??resourceCategories[0];get('resourceNote').value=item?.note??'';
+ get('resourceError').textContent='';get('resourceDialog').showModal();
+}
+function removeResource(id){
+ const item=resources.find(entry=>entry.id===id);
+ if(!user||saving||!item||item.authorId!==user.id)return;
+ if(!window.confirm('이 자료 공유 글을 삭제할까요?'))return;
+ resources=resources.filter(entry=>entry.id!==id);renderResources();void save();
+}
+get('resourceAdd').onclick=()=>editResource();
+get('resourceCancel').onclick=()=>get('resourceDialog').close();
+get('resourceSearch').oninput=renderResources;
+get('resourceFilter').onchange=renderResources;
+get('resourceReset').onclick=()=>{get('resourceSearch').value='';get('resourceFilter').value='';renderResources();get('resourceSearch').focus();};
+get('resourceForm').onsubmit=e=>{
+ e.preventDefault();if(!user||saving)return;
+ const title=get('resourceTitle').value.trim(),url=safeResourceUrl(get('resourceUrl').value.trim());
+ const category=get('resourceCategory').value,note=get('resourceNote').value.trim();
+ if(!title||!url||!resourceCategories.includes(category)){
+  get('resourceError').textContent='제목과 http:// 또는 https://로 시작하는 링크를 확인해 주세요.';return;
+ }
+ const data={title,url:url.href,category,note};
+ if(resourceEditId){
+  const item=resources.find(entry=>entry.id===resourceEditId);
+  if(!item||item.authorId!==user.id)return;
+  Object.assign(item,data);
+ }else resources.unshift({...data,id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36),
+  authorId:user.id,name:currentNickname()||'팀원',date:new Date().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})});
+ get('resourceDialog').close();renderResources();void save();
 };
 const taskContent=task=>task.description||task.title||'';
 function taskLabel(task){
@@ -839,8 +1063,12 @@ function drawDetail(){
  function messages(){
   history.replaceChildren();
   if(!t.messages.length)history.append(el('p','이 업무에 첫 메시지를 남겨보세요.','muted'));
+  const colors=chatAuthorColors(t.messages);
   for(const m of t.messages){
    const message=el('article','','message'),text=el('p');appendLinks(text,m.text);
+   const [background,edge]=colors.get(m.authorId||m.author||m.displayName||'team');
+   message.style.setProperty('--chat-message-bg',background);
+   message.style.setProperty('--chat-message-edge',edge);
    message.append(el('strong',messageName(m)),el('time',m.time),text);history.append(message);
   }
   history.scrollTop=history.scrollHeight;
