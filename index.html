@@ -14,8 +14,24 @@
 .work-content:focus-visible{outline:2px solid #408568;outline-offset:-3px}.inline-work-editor textarea{display:block;min-width:170px;resize:vertical}.inline-work-editor .actions{margin-top:6px}.inline-work-editor .btn{padding:5px 8px}
 .login{width:min(440px,94vw);margin:10vh auto;padding:26px;background:#fff;border:1px solid #dce5dd;border-radius:14px}.login .actions{margin-top:16px}.account{overflow-wrap:anywhere}
 .status-color-picker{margin-top:6px;padding:4px 7px;font-size:14px;width:auto}
-.tasks th:first-child,.tasks td:first-child{width:104px;min-width:104px;max-width:104px;overflow-wrap:anywhere}
-.tasks th:nth-child(2),.tasks td:nth-child(2){padding-left:6px}
+.top{display:grid;grid-template-columns:minmax(0,1fr)}
+.top h1{text-align:center}
+.top>.actions{justify-content:flex-end}
+.tasks{table-layout:fixed;min-width:880px}
+.tasks .work-classification,.tasks .work-followup{width:104px}
+.tasks .work-description{width:auto}
+.tasks th{text-align:center}
+.tasks td{text-align:center;overflow-wrap:anywhere}
+.tasks td.work-content{text-align:left}
+.tasks th:not(:last-child),.tasks td:not(:last-child){border-inline-end:1px solid #dfe8e1}
+.tasks th:first-child,.tasks td:first-child,.tasks td.work-content{min-width:0;max-width:none}
+.tasks .status-select,.tasks .chat-button{max-width:100%}
+.tasks .chat-button{white-space:normal}
+[data-project-fit]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar .current-project{margin:2px 0 10px;padding:11px 9px;border:1px solid #97baa6;border-inline-start:4px solid #78a88a;border-radius:9px;background:#d9ecdf;color:#18372c;font-size:23px;font-weight:850;line-height:1.25}
+.sidebar .project{max-width:100%;min-width:0}
+.settings-project-name{display:block;min-width:0}
+@media(max-width:690px){.sidebar .current-project{font-size:19px}.sidebar .project{flex:0 0 auto}}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -27,7 +43,7 @@
 <div class="app" id="app" hidden>
 <aside class="sidebar"><div class="brand">업무 보드</div><h2>선택한 프로젝트</h2><p class="current-project" id="currentProject"></p><nav id="projects" aria-label="다른 프로젝트 선택"></nav><p class="app-note">공용 업무 보드</p></aside>
 <main>
-<header class="top"><div><h1 id="heading">전체 업무</h1><p class="muted">설계 업무를 등록하고, 업무별로 도면과 검토 의견을 공유하세요.</p></div><div class="actions"><span class="muted account" id="account"></span><button class="btn" id="nicknameOpen" type="button">닉네임 설정</button><button class="btn" id="logout" type="button">로그아웃</button><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
+<header class="top"><div><h1 id="heading">전체 업무</h1></div><div class="actions"><span class="muted account" id="account"></span><button class="btn" id="nicknameOpen" type="button">닉네임 설정</button><button class="btn" id="logout" type="button">로그아웃</button><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
 <section class="filters" aria-label="업무 필터">
 <div class="search"><label for="search">업무 검색</label><input id="search" class="field" type="search" placeholder="업무 내용 검색"></div>
 <div><label for="stageFilter">설계 단계</label><select id="stageFilter" class="field"></select></div>
@@ -37,7 +53,7 @@
 <button class="btn" id="reset">초기화</button>
 </section>
 <p class="summary muted" id="count" aria-live="polite"></p>
-<div class="board" id="board"><section class="table-wrap" aria-label="업무 목록"><table class="tasks"><thead><tr><th scope="col">설계 단계</th><th scope="col">업무 구분</th><th scope="col">담당자</th><th scope="col">업무 내용</th><th scope="col">기한</th><th scope="col">진행상태</th><th scope="col">채팅</th></tr></thead><tbody id="tasks"></tbody></table><p class="empty muted" id="empty" hidden></p></section><section class="detail" id="detail" aria-label="업무 채팅" hidden></section></div>
+<div class="board" id="board"><section class="table-wrap" aria-label="업무 목록"><table class="tasks"><colgroup><col class="work-classification" span="3"><col class="work-description"><col class="work-followup" span="3"></colgroup><thead><tr><th scope="col">설계 단계</th><th scope="col">업무 구분</th><th scope="col">담당자</th><th scope="col">업무 내용</th><th scope="col">기한</th><th scope="col">진행상태</th><th scope="col">채팅</th></tr></thead><tbody id="tasks"></tbody></table><p class="empty muted" id="empty" hidden></p></section><section class="detail" id="detail" aria-label="업무 채팅" hidden></section></div>
 <p class="feedback" id="feedback" role="status"></p>
 </main>
 </div>
@@ -271,13 +287,37 @@ function appendLinks(target,text){
   catch{target.append(chunk);}
  }
 }
+function projectFit(element){
+ element.setAttribute('data-project-fit','');
+ return element;
+}
+const projectNameMeasure=document.createElement('canvas').getContext('2d');
+function fitProjectNames(){
+ for(const field of document.querySelectorAll('[data-project-fit]')){
+  field.style.fontSize='';
+  const text=field.tagName==='INPUT'?field.value:field.textContent;
+  field.title=text;
+  if(!text||!field.clientWidth||!projectNameMeasure)continue;
+  const style=getComputedStyle(field);
+  const available=field.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-1;
+  const base=parseFloat(style.fontSize);
+  projectNameMeasure.font=style.fontWeight+' '+base+'px '+style.fontFamily;
+  const width=projectNameMeasure.measureText(text).width;
+  if(available>0&&width>available)field.style.fontSize=Math.max(12,Math.floor(base*available/width))+'px';
+ }
+}
+window.addEventListener('resize',fitProjectNames);
 function drawProjects(){
- get('heading').textContent='프로젝트 업무';
- get('currentProject').textContent=project||'등록된 프로젝트 없음';
+ const projectName=project||'등록된 프로젝트 없음';
+ projectFit(get('heading')).textContent=projectName;
+ const title=projectFit(get('currentProject'));
+ title.textContent=projectName;
+ title.title=title.textContent;
  get('add').disabled=!project;
  get('projects').replaceChildren(...choices('project').filter(name=>name!==project).map(name=>
-  button(name,()=>{project=name;resetFilters();openTask(null);drawProjects();},'project')
+  projectFit(button(name,()=>{project=name;resetFilters();openTask(null);drawProjects();},'project'))
  ));
+ requestAnimationFrame(fitProjectNames);
 }
 const taskContent=task=>task.description||task.title||'';
 function taskLabel(task){
@@ -390,7 +430,9 @@ function editTask(t){
  const initial={project,status:choices('status')[0]};
  for(const key of fields)get(key).value=t?.[key]??initial[key]??'';
  if(t)get('description').value=taskContent(t);
+ projectFit(get('project'));
  get('dialog').showModal();
+ requestAnimationFrame(fitProjectNames);
 }
 function resetFilters(){get('search').value='';for(const key of filterKeys)get(key+'Filter').value='';}
 get('add').onclick=()=>{if(project)editTask();};
@@ -418,7 +460,9 @@ function drawSettings(){
  const key=get('settingsKind').value,list=get('settingsList');
  get('settingsAdd').textContent=key==='project'?'프로젝트 등록':'항목 추가';
  list.replaceChildren(...choices(key).map(value=>{
-  const row=el('li','','settings-row'),label=el('span',value);
+  const row=el('li','','settings-row'),label=el('span');
+  const name=el('span',value,key==='project'?'settings-project-name':'');
+  label.append(key==='project'?projectFit(name):name);
   const count=tasks.filter(t=>t[key]===value).length;
   label.append(el('small',count+'개 업무','muted'));
   if(key==='status'){
@@ -437,6 +481,7 @@ function drawSettings(){
   row.append(label,button('이름 편집',()=>openSettingsEditor('rename',value)),remove);return row;
  }));
  if(!list.children.length)list.append(el('li','등록된 항목이 없습니다.','muted'));
+ requestAnimationFrame(fitProjectNames);
 }
 function openSettingsEditor(action,value=''){
  const key=get('settingsKind').value,removing=action==='delete';
@@ -445,6 +490,10 @@ function openSettingsEditor(action,value=''){
  const alternatives=choices(key).filter(v=>v!==value);
  settingsAction={key,action,value};get('settingsEditor').hidden=false;
  get('nameGroup').hidden=removing;get('settingsName').value=value;get('settingsName').maxLength=maxLengths[key];
+ const nameInput=get('settingsName');
+ if(key==='project')projectFit(nameInput);
+ else{ nameInput.removeAttribute('data-project-fit');nameInput.style.fontSize='';nameInput.title=''; }
+ requestAnimationFrame(fitProjectNames);
  get('deleteInfo').hidden=!removing;
  let deleteInfo='';
  if(deletingProject){
@@ -478,6 +527,7 @@ get('settingsOpen').onclick=()=>{
 get('settingsClose').onclick=()=>get('settings').close();
 settingsKind.onchange=()=>{closeSettingsEditor();drawSettings();};
 get('settingsAdd').onclick=()=>openSettingsEditor('add');
+get('settingsName').oninput=()=>requestAnimationFrame(fitProjectNames);
 get('settingsCancel').onclick=closeSettingsEditor;
 get('settingsEditor').onsubmit=e=>{
  e.preventDefault();if(!settingsAction||get('settingsApply').disabled)return;
