@@ -186,6 +186,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:690px){.menu-divider{flex:0 0 1px;height:24px;margin:6px}}
 :root{font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif}
 button,input,select,textarea{font-family:inherit}
+.sidebar .project.has-new{display:flex;align-items:center;gap:6px}
+.project-menu-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.board-new{flex:none;margin-inline-start:auto;padding:2px 5px;border-radius:7px;background:#ffe8a1;color:#553a05;font-size:11px;font-weight:900;line-height:1.25;transform:rotate(-5deg)}
+.board-new::before{content:"✦";margin-inline-end:2px}
+.leave-unsubmitted{font-weight:800;color:#146642}
+.leave-search{display:flex;align-items:end;gap:8px;margin:8px 0 10px}
+.leave-search>div{flex:1;min-width:0;max-width:360px}
+.leave-search label{margin-top:0}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -225,7 +233,9 @@ button,input,select,textarea{font-family:inherit}
 <header class="top"><h1>연차계획</h1></header>
 <div class="leave-tools"><div><label for="leaveYear">연도</label><select class="field" id="leaveYear"></select></div><button class="btn" id="allowanceOpen" type="button">보유 연차 설정</button><button class="btn primary" id="leaveAdd" type="button">연차·반차 등록</button></div>
 <section class="leave-section"><h2>팀 연차 현황</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">보유 연차</th><th scope="col">사용 연차</th><th scope="col">잔여 연차</th></tr></thead><tbody id="leaveTotals"></tbody></table></div></section>
-<section class="leave-section"><h2>연차·반차 내역</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">시작일</th><th scope="col">종료일</th><th scope="col">구분</th><th scope="col">일수</th><th scope="col">휴가원</th><th scope="col">편집</th></tr></thead><tbody id="leaveEntries"></tbody></table></div></section>
+<section class="leave-section"><h2>연차·반차 내역</h2>
+<div class="leave-search"><div><label for="leaveSearch">내역 검색</label><input class="field" id="leaveSearch" type="search" placeholder="담당자, 날짜, 휴가 구분, 제출 상태"></div><button class="btn" id="leaveSearchReset" type="button">초기화</button></div>
+<div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">시작일</th><th scope="col">종료일</th><th scope="col">구분</th><th scope="col">일수</th><th scope="col">휴가원</th><th scope="col">편집</th></tr></thead><tbody id="leaveEntries"></tbody></table></div></section>
 <p class="feedback" id="leaveFeedback" role="status"></p>
 </main>
 <main id="suggestionsView" hidden>
@@ -322,7 +332,7 @@ let user=null,role=null,revision=-1,channel=null,saving=false,refreshing=false,p
 let readCounts={};
 let statusColors={};
 let projectNotices={},projectMemos={};
-let sidebarOrder=[],suggestions=[],activePage='projects';
+let sidebarOrder=[],suggestions=[],activePage='projects',boardAlerts={};
 const boardPages=[{key:'leave',label:'연차계획'},{key:'suggestions',label:'건의사항'}];
 const palette={
  gray:['회색','#edf0ed','#43564b'],
@@ -351,7 +361,7 @@ function applyBoard(data){
  if(data.revision<revision)return;
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
- revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];leaveData=data.board.leaveData??{allowances:[],entries:[]};
+ revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];boardAlerts=data.board.boardAlerts??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
  if(!choices('project').includes(project))project=choices('project')[0]??'';
  if(chatWindowTask){
   selected=chatWindowTask;
@@ -389,7 +399,7 @@ async function refresh(force=false){
 }
 async function save(){
  if(!user||saving)return;
- const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,leaveData});
+ const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,boardAlerts,leaveData});
  const accountId=user.id;
  const feedback=get(activePage==='suggestions'?'suggestionsFeedback':activePage==='leave'?'leaveFeedback':'feedback');
  saving=true;get('app').inert=true;feedback.textContent='공용 보드에 저장 중…';
@@ -415,7 +425,7 @@ function clearSession(){
  if(channel){void client.removeChannel(channel);channel=null;}
  user=null;role=null;revision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
- leaveData={allowances:[],entries:[]};suggestions=[];sidebarOrder=[];activePage='projects';
+ leaveData={allowances:[],entries:[]};suggestions=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  get('boardView').hidden=false;get('leaveView').hidden=true;get('suggestionsView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
@@ -555,6 +565,9 @@ function showPage(page){
  get('suggestionsView').hidden=page!=='suggestions';
  if(page==='leave')renderLeave();
  if(page==='suggestions')renderSuggestions();
+ if(role==='admin'&&!saving&&(page==='leave'||page==='suggestions')&&boardAlerts[page]){
+  boardAlerts={...boardAlerts,[page]:false};void save();
+ }
  drawProjects();
 }
 function drawProjects(){
@@ -572,6 +585,11 @@ function drawProjects(){
    showPage('projects');
   },active?'project current-project':'project');
   item.title=entry.label;
+  if((entry.page==='leave'||entry.page==='suggestions')&&boardAlerts[entry.page]){
+   item.classList.add('has-new');
+   item.replaceChildren(el('span',entry.label,'project-menu-label'),el('span','NEW!','board-new'));
+   item.setAttribute('aria-label',entry.label+' · 새 변경 사항');
+  }
   const row=el('div','',active?'project-row selected-project':'project-row');
   if(active)item.setAttribute('aria-current','page');
   row.append(item);return row;
@@ -606,7 +624,11 @@ function deleteSuggestion(id){
  const post=suggestions.find(item=>item.id===id);
  if(!user||saving||!post||post.authorId!==user.id)return;
  if(!window.confirm(`‘${post.title}’ 건의사항을 삭제할까요?`))return;
- suggestions=suggestions.filter(item=>item.id!==id);renderSuggestions();void save();
+ suggestions=suggestions.filter(item=>item.id!==id);markSuggestionsChanged();
+}
+function markSuggestionsChanged(){
+ boardAlerts={...boardAlerts,suggestions:true};
+ renderSuggestions();drawProjects();void save();
 }
 get('suggestionAdd').onclick=()=>editSuggestion();
 get('suggestionCancel').onclick=()=>get('suggestionDialog').close();
@@ -623,7 +645,7 @@ get('suggestionForm').onsubmit=e=>{
    authorId:user.id,name:currentNickname()||'팀원',title,body,
    date:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
   });
- get('suggestionDialog').close();renderSuggestions();void save();
+ get('suggestionDialog').close();markSuggestionsChanged();
 };
 const taskContent=task=>task.description||task.title||'';
 function taskLabel(task){
@@ -863,15 +885,23 @@ get('taskForm').onsubmit=e=>{
 function closeSettingsEditor(){
  settingsAction=null;get('settingsEditor').hidden=true;get('settingsError').textContent='';
 }
-async function moveProject(name,step){
- if(role!=='admin'||saving)return;
- const projects=choices('project'),index=projects.indexOf(name),next=index+step;
- if(index<0||next<0||next>=projects.length)return;
- const first=projectMenuKey(projects[index]),second=projectMenuKey(projects[next]);
- sidebarOrder=menuItems().map(item=>item.key===first?second:item.key===second?first:item.key);
- [projects[index],projects[next]]=[projects[next],projects[index]];
- drawProjects();await save();
- if(get('settings').open&&get('settingsKind').value==='project')drawSettings();
+async function moveSetting(key,name,step){
+ if(role!=='admin'||saving||!Object.hasOwn(settingsKinds,key))return;
+ const values=choices(key),index=values.indexOf(name),next=index+step;
+ if(index<0||next<0||next>=values.length)return;
+ if(key==='project'){
+  const first=projectMenuKey(values[index]),second=projectMenuKey(values[next]);
+  sidebarOrder=menuItems().map(item=>item.key===first?second:item.key===second?first:item.key);
+ }
+ [values[index],values[next]]=[values[next],values[index]];
+ updateOptions();drawProjects();drawList();await save();
+ if(get('settings').open&&get('settingsKind').value===key){
+  drawSettings();
+  const row=get('settingsList').children[next];
+  const controls=row?.querySelectorAll('.project-order-actions button');
+  const control=controls?.[step<0?0:1];
+  (control&&!control.disabled?control:get('settingsKind')).focus();
+ }
 }
 async function moveMenu(key,step){
  if(role!=='admin'||saving)return;
@@ -924,12 +954,12 @@ function drawSettings(){
   label.append(key==='project'?projectFit(name):name);
   const count=tasks.filter(t=>t[key]===value).length;
   label.append(el('small',count+'개 업무','muted'));
-  if(key==='project'&&role==='admin'&&values.length>1){
+  if(role==='admin'&&values.length>1){
    const order=el('div','','project-order-actions');
-   const up=button('위로',()=>void moveProject(value,-1));
-   const down=button('아래로',()=>void moveProject(value,1));
-   up.setAttribute('aria-label',value+' 프로젝트 위로 이동');
-   down.setAttribute('aria-label',value+' 프로젝트 아래로 이동');
+   const up=button('위로',()=>void moveSetting(key,value,-1));
+   const down=button('아래로',()=>void moveSetting(key,value,1));
+   up.setAttribute('aria-label',value+' 위로 이동');
+   down.setAttribute('aria-label',value+' 아래로 이동');
    up.disabled=index===0;down.disabled=index===values.length-1;
    order.append(up,down);label.append(order);
   }
@@ -1054,7 +1084,9 @@ let leaveData={allowances:[],entries:[]};
 let leaveEditId=null;
 const leaveYear=()=>Number(get('leaveYear').value);
 const leavePeople=()=>leaveData.allowances.filter(row=>row.year===leaveYear());
-function saveLeave(){void save();}
+function saveLeave(){
+ boardAlerts={...boardAlerts,leave:true};drawProjects();void save();
+}
 function leaveRow(values){
  const row=el('tr');
  row.append(...values.map(value=>el('td',String(value))));
@@ -1063,6 +1095,13 @@ function leaveRow(values){
 function renderLeave(){
  const year=leaveYear();
  const records=leaveData.entries.filter(row=>Number(row.start.slice(0,4))===year).sort((a,b)=>b.start.localeCompare(a.start));
+ const query=get('leaveSearch').value.trim().toLocaleLowerCase('ko-KR');
+ const terms=query?query.split(/\s+/):[];
+ const visible=records.filter(row=>{
+  const text=[row.person,row.start,row.end,row.type,row.status].join(' ').toLocaleLowerCase('ko-KR');
+  return terms.every(term=>text.includes(term));
+ });
+ get('leaveSearchReset').disabled=!query;
  const allowances=leavePeople();
  get('allowanceOpen').hidden=role!=='admin';
  get('leaveAdd').disabled=!allowances.length;
@@ -1070,14 +1109,18 @@ function renderLeave(){
   const used=records.filter(item=>item.person===row.person&&item.status!=='취소').reduce((sum,item)=>sum+item.days,0);
   return leaveRow([row.person,row.days,used,row.days-used]);
  }));
- get('leaveEntries').replaceChildren(...records.map(record=>{
+ get('leaveEntries').replaceChildren(...visible.map(record=>{
   const row=leaveRow([record.person,record.start,record.end,record.type,record.days,record.status]),action=el('td');
+  if(record.status==='미제출')row.children[5].className='leave-unsubmitted';
   if(record.status==='취소')row.className='leave-cancelled';
   action.append(button('편집',()=>editLeave(record)));row.append(action);return row;
  }));
  for(const [id,colspan] of [['leaveTotals',4],['leaveEntries',7]]){
   const target=get(id);
-  if(!target.children.length){const row=leaveRow(['등록된 내용이 없습니다.']);row.children[0].colSpan=colspan;target.append(row);}
+  if(!target.children.length){
+   const row=leaveRow([id==='leaveEntries'&&query?'검색 조건에 맞는 내역이 없습니다.':'등록된 내용이 없습니다.']);
+   row.children[0].colSpan=colspan;target.append(row);
+  }
  }
 }
 function editLeave(record){
@@ -1107,6 +1150,8 @@ function setLeaveYears(){
 }
 setLeaveYears();
 get('leaveYear').onchange=renderLeave;
+get('leaveSearch').oninput=renderLeave;
+get('leaveSearchReset').onclick=()=>{get('leaveSearch').value='';renderLeave();get('leaveSearch').focus();};
 get('leaveAdd').onclick=()=>editLeave();
 get('leaveCancel').onclick=()=>get('leaveDialog').close();
 get('leaveDelete').onclick=()=>{
