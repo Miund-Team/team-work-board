@@ -13,6 +13,9 @@
 .tasks td:first-child{min-width:105px}.tasks td.work-content{cursor:pointer;min-width:200px}
 .work-content:focus-visible{outline:2px solid #408568;outline-offset:-3px}.inline-work-editor textarea{display:block;min-width:170px;resize:vertical}.inline-work-editor .actions{margin-top:6px}.inline-work-editor .btn{padding:5px 8px}
 .login{width:min(440px,94vw);margin:10vh auto;padding:26px;background:#fff;border:1px solid #dce5dd;border-radius:14px}.login .actions{margin-top:16px}.account{overflow-wrap:anywhere}
+.status-color-picker{margin-top:6px;padding:4px 7px;font-size:14px;width:auto}
+.tasks th:first-child,.tasks td:first-child{width:104px;min-width:104px;max-width:104px;overflow-wrap:anywhere}
+.tasks th:nth-child(2),.tasks td:nth-child(2){padding-left:6px}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -95,6 +98,26 @@ let project='',selected=null,editing=null,settingsAction=null;
 let tasks=[],catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
 let user=null,role=null,revision=-1,channel=null,saving=false,refreshing=false,pending=false;
 let readCounts={};
+let statusColors={};
+const palette={
+ gray:['회색','#edf0ed','#43564b'],
+ blue:['파랑','#e3edf7','#224a70'],
+ amber:['주황','#fff0d8','#704c12'],
+ green:['초록','#dfeee2','#26573b'],
+ purple:['보라','#eee6fa','#513777'],
+ red:['빨강','#fde5e1','#8b302b'],
+ teal:['청록','#dff2ef','#225951'],
+ pink:['분홍','#f8e5ef','#7b355c']
+};
+const defaultColors={'진행 중':'blue','검토 중':'amber','완료':'green'};
+function statusColor(value){
+ const key=Object.hasOwn(statusColors,value)?statusColors[value]:Object.hasOwn(defaultColors,value)?defaultColors[value]:'gray';
+ return Object.hasOwn(palette,key)?key:'gray';
+}
+function paintStatus(control,value){
+ const [,background,foreground]=palette[statusColor(value)];
+ control.style.backgroundColor=background;control.style.color=foreground;
+}
 function markRead(task){
  readCounts[task.id]=task.messages.length;
  try{localStorage.setItem('work-board-reads:'+user.id,JSON.stringify(readCounts));}catch{}
@@ -103,7 +126,7 @@ function applyBoard(data){
  if(data.revision<revision)return;
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
- revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;
+ revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};
  if(!choices('project').includes(project))project=choices('project')[0]??'';
  if(selected&&!tasks.some(task=>task.id===selected))selected=null;
  updateOptions();drawProjects();openTask(selected,!document.hidden);
@@ -135,7 +158,7 @@ async function refresh(force=false){
 }
 async function save(){
  if(!user||saving)return;
- const snapshot=structuredClone({tasks,catalog});
+ const snapshot=structuredClone({tasks,catalog,statusColors});
  const accountId=user.id;
  saving=true;get('app').inert=true;get('feedback').textContent='공용 보드에 저장 중…';
  try{
@@ -308,10 +331,10 @@ function drawList(){
   const expanded=t.id===selected;
   const status=el('td'),statusSelect=el('select','','badge status-select');
   statusSelect.replaceChildren(...choices('status').map(value=>option(value)));
-  statusSelect.value=t.status;statusSelect.dataset.status=t.status;
+  statusSelect.value=t.status;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
   statusSelect.setAttribute('aria-label',taskLabel(t)+' 진행상태');
   statusSelect.onchange=()=>{
-   t.status=statusSelect.value;statusSelect.dataset.status=t.status;save();
+   t.status=statusSelect.value;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);save();
    const filter=get('statusFilter');
    if(filter.value&&filter.value!==t.status){drawList();filter.focus();}
   };
@@ -398,6 +421,18 @@ function drawSettings(){
   const row=el('li','','settings-row'),label=el('span',value);
   const count=tasks.filter(t=>t[key]===value).length;
   label.append(el('small',count+'개 업무','muted'));
+  if(key==='status'){
+   const color=el('select','','field status-color-picker');
+   color.setAttribute('aria-label',value+' 표시 색상');
+   color.replaceChildren(...Object.entries(palette).map(([id,[name]])=>option(id,name)));
+   color.value=statusColor(value);paintStatus(color,value);
+   color.onchange=()=>{
+    if(saving||role!=='admin'){color.value=statusColor(value);return;}
+    statusColors={...statusColors,[value]:color.value};
+    paintStatus(color,value);drawList();void save();
+   };
+   label.append(color);
+  }
   const remove=button('삭제',()=>openSettingsEditor('delete',value),'btn danger');
   row.append(label,button('이름 편집',()=>openSettingsEditor('rename',value)),remove);return row;
  }));
@@ -458,6 +493,13 @@ get('settingsEditor').onsubmit=e=>{
   if(!next){error.textContent='이름을 입력해 주세요.';get('settingsName').focus();return;}
   if(list.some((name,i)=>i!==index&&name.toLowerCase()===next.toLowerCase())){error.textContent='이미 같은 이름의 항목이 있습니다.';return;}
   if(action==='add')list.push(next);else list[index]=next;
+ }
+ if(key==='status'&&action!=='add'){
+  const previousColor=statusColor(value);
+  if(action==='rename'&&value!==next){
+   delete statusColors[value];
+   statusColors={...statusColors,[next]:previousColor};
+  }else if(action==='delete')delete statusColors[value];
  }
  if(deletingProject){
   tasks=tasks.filter(t=>t.project!==value);
