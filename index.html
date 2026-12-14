@@ -222,6 +222,14 @@ button,input,select,textarea{font-family:inherit}
 .suggestion-comment-actions .btn{font-size:13px;padding:3px 7px}
 .suggestion-comment-editor{margin-top:6px}
 .suggestion-comment-editor textarea{display:block;resize:vertical}
+.chat-message-actions{display:flex;justify-content:flex-end;gap:5px;margin-top:5px}
+.chat-message-actions .btn{padding:3px 7px;font-size:13px}
+.chat-message-editor{margin-top:6px}
+.chat-message-editor textarea{display:block;resize:vertical}
+.chat-compact-actions{gap:7px;margin-top:2px}
+.chat-compact-actions .btn{border:0;background:transparent;padding:1px 2px;font-size:12px;color:#4f6459}
+.chat-compact-actions .btn.danger{color:#8b442e}
+.message .chat-edited-time{display:block;text-align:right;margin:4px 0 0;font-size:12px}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -450,17 +458,20 @@ async function refresh(force=false){
   get('feedback').textContent='공용 데이터 새로고침에 실패했습니다.';
  }finally{refreshing=false;}
 }
-async function save(){
+async function save(chatChange=null){
  if(!user||saving)return;
- const snapshot=structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,resources,boardAlerts,leaveData});
+ const snapshot=chatChange?null:structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,resources,boardAlerts,leaveData});
  const accountId=user.id;
  const feedback=get(activePage==='suggestions'?'suggestionsFeedback':activePage==='resources'?'resourcesFeedback':activePage==='leave'?'leaveFeedback':'feedback');
  saving=true;get('app').inert=true;feedback.textContent='공용 보드에 저장 중…';
  try{
-  const {data,error}=await client.rpc('save_work_board',{expected_revision:revision,new_board:snapshot});
+  const {data,error}=chatChange
+   ?await client.rpc('mutate_work_board_chat',{expected_revision:revision,...chatChange})
+   :await client.rpc('save_work_board',{expected_revision:revision,new_board:snapshot});
   if(user?.id!==accountId)return;
   if(error)throw error;
-  revision=data;feedback.textContent='';
+  if(chatChange)applyBoard(data);else revision=data;
+  feedback.textContent='';
  }catch(error){
   if(user?.id!==accountId)return;
   const message=error.message?.includes('BOARD_CONFLICT')
@@ -1069,9 +1080,48 @@ function drawDetail(){
    const [background,edge]=colors.get(m.authorId||m.author||m.displayName||'team');
    message.style.setProperty('--chat-message-bg',background);
    message.style.setProperty('--chat-message-edge',edge);
-   message.append(el('strong',messageName(m)),el('time',m.time),text);history.append(message);
+   message.append(el('strong',messageName(m)),el('time',m.time),text);
+   if(m.editedAt){
+    const date=new Date(m.editedAt);
+    if(!Number.isNaN(date.getTime())){
+     const edited=el('time','수정 '+date.toLocaleString('ko-KR',{
+      timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'
+     }),'chat-edited-time');
+     edited.dateTime=m.editedAt;message.append(edited);
+    }
+   }
+   if(user&&m.authorId===user.id)message.append(ownChatActions(m,text));
+   history.append(message);
   }
   history.scrollTop=history.scrollHeight;
+ }
+ function ownChatActions(message,text){
+  const controls=el('div'),actions=el('div','','chat-message-actions chat-compact-actions');
+  const editor=el('form','','chat-message-editor'),field=el('textarea','','field'),editActions=el('div','','chat-message-actions');
+  editor.hidden=true;field.required=true;field.maxLength=4000;field.rows=3;
+  field.setAttribute('aria-label','채팅 내용 수정');
+  const isCurrent=()=>!!user&&message.authorId===user.id&&tasks.some(task=>task===t&&task.messages.includes(message));
+  function toggleEdit(editing){
+   editor.hidden=!editing;actions.hidden=editing;text.hidden=editing;
+   if(editing){field.value=message.text;field.focus();}
+   else edit.focus();
+  }
+  async function persist(value){
+   await save({target_task_id:t.id,message_position:t.messages.indexOf(message),new_text:value});
+  }
+  const edit=button('수정',()=>{if(!saving&&isCurrent())toggleEdit(true);});
+  actions.append(edit,button('삭제',async()=>{
+   if(saving||!isCurrent()||!window.confirm('이 채팅 메시지를 삭제할까요?'))return;
+   await persist(null);
+  },'btn danger'));
+  editor.onsubmit=async e=>{
+   e.preventDefault();const value=field.value.trim();
+   if(saving||!isCurrent()||!value)return;
+   if(value===message.text){toggleEdit(false);return;}
+   await persist(value);
+  };
+  editActions.append(button('취소',()=>toggleEdit(false)),el('button','저장','btn primary'));
+  editor.append(field,editActions);controls.append(actions,editor);return controls;
  }
  send.append(el('button','보내기','btn primary'));form.append(label,input,send);
  form.onsubmit=e=>{
