@@ -12,11 +12,19 @@
 .status-select.badge{appearance:none;border:1px solid #ccdacf;padding:4px 24px 4px 9px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%2343564b' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}
 .tasks td:first-child{min-width:105px}.tasks td.work-content{cursor:pointer;min-width:200px}
 .work-content:focus-visible{outline:2px solid #408568;outline-offset:-3px}.inline-work-editor textarea{display:block;min-width:170px;resize:vertical}.inline-work-editor .actions{margin-top:6px}.inline-work-editor .btn{padding:5px 8px}
+.login{width:min(440px,94vw);margin:10vh auto;padding:26px;background:#fff;border:1px solid #dce5dd;border-radius:14px}.login .actions{margin-top:16px}.account{overflow-wrap:anywhere}
 </style>
-<div class="app">
-<aside class="sidebar"><div class="brand">업무 보드</div><h2>선택한 프로젝트</h2><p class="current-project" id="currentProject"></p><nav id="projects" aria-label="다른 프로젝트 선택"></nav><p class="app-note">배포 전 체험 · 이 브라우저에 저장</p></aside>
+<section class="login" id="loginPanel" aria-labelledby="loginHeading">
+<h1 id="loginHeading">업무 보드 로그인</h1>
+<form id="loginForm"><label for="email">팀원 이메일</label><input class="field" type="email" id="email" autocomplete="username" required>
+<label for="password">비밀번호</label><input class="field" type="password" id="password" autocomplete="current-password" required>
+<div class="actions"><button class="btn primary" id="loginButton">로그인</button></div></form>
+<p class="feedback" id="authNotice" role="status"></p>
+</section>
+<div class="app" id="app" hidden>
+<aside class="sidebar"><div class="brand">업무 보드</div><h2>선택한 프로젝트</h2><p class="current-project" id="currentProject"></p><nav id="projects" aria-label="다른 프로젝트 선택"></nav><p class="app-note">공용 업무 보드</p></aside>
 <main>
-<header class="top"><div><h1 id="heading">전체 업무</h1><p class="muted">설계 업무를 등록하고, 업무별로 도면과 검토 의견을 공유하세요.</p></div><div class="actions"><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
+<header class="top"><div><h1 id="heading">전체 업무</h1><p class="muted">설계 업무를 등록하고, 업무별로 도면과 검토 의견을 공유하세요.</p></div><div class="actions"><span class="muted account" id="account"></span><button class="btn" id="logout" type="button">로그아웃</button><button class="btn" id="settingsOpen" type="button">프로젝트 설정</button><button class="btn primary" id="add">업무 등록</button></div></header>
 <section class="filters" aria-label="업무 필터">
 <div class="search"><label for="search">업무 검색</label><input id="search" class="field" type="search" placeholder="업무 내용 검색"></div>
 <div><label for="stageFilter">설계 단계</label><select id="stageFilter" class="field"></select></div>
@@ -57,6 +65,7 @@
 </form>
 <div class="actions"><button class="btn" id="settingsClose" type="button">닫기</button></div>
 </dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const get=id=>document.getElementById(id);
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
@@ -69,34 +78,129 @@ const defaults={
 };
 const filterKeys=['stage','category','owner','status'];
 const fields=['project','stage','category','owner','description','due','status'];
-const seed=[
- {id:'lobby',project:'어린이집 설계',stage:'기본설계',category:'평면·공간계획',owner:'설계 1팀',title:'샘플 · 로비 평면도 검토',due:'',status:'검토 중',description:'입구 동선과 로고월 위치를 검토해 주세요.',messages:[{text:'출입구와 유모차 보관 위치를 함께 확인해 주세요.',author:'샘플 팀원',time:''}]},
- {id:'hall',project:'어린이집 설계',stage:'실시설계',category:'입면·상세도',owner:'설계 2팀',title:'샘플 · 유희홀 입면 수정',due:'',status:'진행 중',description:'곡면 책장 끝단과 벽체 접합부를 입면에 표시합니다.',messages:[]},
- {id:'lounge',project:'오피스 리뉴얼',stage:'실시설계',category:'마감·자재',owner:'설계 1팀',title:'샘플 · 직원라운지 바닥 마감 확정',due:'',status:'예정',description:'오크 바닥재 샘플을 확인하고 마감표에 반영합니다.',messages:[]}
-];
-const storageKey='team-studio-design-board-v1';
-let tasks=structuredClone(seed),project='',selected=null,editing=null;
-const drafts=new Map();
 const settingsKinds={project:'프로젝트',stage:'설계 단계',category:'업무 구분',owner:'담당자',status:'진행상태'};
 const maxLengths={project:70,stage:45,category:45,owner:60,status:45};
-let catalog,settingsAction=null;
-try{
- const saved=JSON.parse(localStorage.getItem(storageKey));
- if(Array.isArray(saved))tasks=saved;
- else if(Array.isArray(saved?.tasks)){tasks=saved.tasks;catalog=saved.catalog;project=saved.activeProject??'';}
-}catch{}
-const unique=values=>[...new Set(values.filter(v=>typeof v==='string'&&v.trim()))];
-catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>{
- const stored=Array.isArray(catalog?.[key])?catalog[key]:key==='status'?statuses:defaults[key]??[];
- const values=unique([...stored,...tasks.map(t=>t[key])]);
- if(key==='status'&&!values.length)values.push(statuses[0]);
- return [key,values];
-}));
-if(!catalog.project.includes(project))project=catalog.project[0]??'';
-function save(){
- try{localStorage.setItem(storageKey,JSON.stringify({tasks,catalog,activeProject:project}));get('feedback').textContent='';}
- catch{get('feedback').textContent='브라우저에 저장할 수 없습니다. 현재 화면에만 변경 내용이 반영됩니다.';}
+const client=globalThis.supabase?.createClient(
+ 'https://pqzszfrkzttbjrapfhzn.supabase.co',
+ 'sb_publishable_AKZuWx7mytGLbEREXQOrPw_7RMyV9ma'
+);
+const drafts=new Map();
+let project='',selected=null,editing=null,settingsAction=null;
+let tasks=[],catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
+let user=null,role=null,revision=-1,channel=null,saving=false,refreshing=false,pending=false;
+let readCounts={};
+function markRead(task){
+ readCounts[task.id]=task.messages.length;
+ try{localStorage.setItem('work-board-reads:'+user.id,JSON.stringify(readCounts));}catch{}
 }
+function applyBoard(data){
+ if(data.revision<revision)return;
+ const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
+ const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
+ revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;
+ if(!choices('project').includes(project))project=choices('project')[0]??'';
+ if(selected&&!tasks.some(task=>task.id===selected))selected=null;
+ updateOptions();drawProjects();openTask(selected,!document.hidden);
+ if(cursor){
+  const updated=get('chatInput');
+  if(updated){updated.focus();updated.setSelectionRange(...cursor);}
+ }
+}
+function editingBoard(){
+ return saving||get('dialog').open||get('settings').open||!!document.querySelector('.inline-work-editor')||
+  document.activeElement?.matches('#tasks select');
+}
+async function refresh(force=false){
+ if(!user||refreshing)return;
+ if(!force&&editingBoard()){pending=true;return;}
+ refreshing=true;
+ const accountId=user.id;
+ try{
+  const {data,error}=await client.from('work_board_state').select('revision,board').eq('id',1).single();
+  if(user?.id!==accountId)return;
+  if(error)throw error;
+  if(!force&&editingBoard()){pending=true;return;}
+  pending=false;
+  if(data.revision>revision)applyBoard(data);
+ }catch(error){
+  if(force)throw error;
+  get('feedback').textContent='공용 데이터 새로고침에 실패했습니다.';
+ }finally{refreshing=false;}
+}
+async function save(){
+ if(!user||saving)return;
+ const snapshot=structuredClone({tasks,catalog});
+ const accountId=user.id;
+ saving=true;get('app').inert=true;get('feedback').textContent='공용 보드에 저장 중…';
+ try{
+  const {data,error}=await client.rpc('save_work_board',{expected_revision:revision,new_board:snapshot});
+  if(user?.id!==accountId)return;
+  if(error)throw error;
+  revision=data;get('feedback').textContent='';
+ }catch(error){
+  if(user?.id!==accountId)return;
+  const message=error.message?.includes('BOARD_CONFLICT')
+   ?'다른 팀원이 먼저 수정했습니다. 최신 업무를 불러왔으니 변경을 다시 적용해 주세요.'
+   :'저장하지 못했습니다. 앱과 팀원 권한 설정을 확인한 뒤 다시 시도해 주세요.';
+  try{revision=-1;await refresh(true);}catch{revision=-1;}
+  get('feedback').textContent=message;
+  if(get('settings').open)get('settings').close();
+ }finally{
+  saving=false;get('app').inert=false;
+  if(pending)void refresh();
+ }
+}
+function clearSession(){
+ if(channel){void client.removeChannel(channel);channel=null;}
+ user=null;role=null;revision=-1;project='';selected=null;readCounts={};drafts.clear();
+ tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
+ get('app').hidden=true;get('loginPanel').hidden=false;
+ for(const id of ['dialog','settings'])if(get(id).open)get(id).close();
+}
+async function enterBoard(session){
+ if(!session)return;
+ if(user?.id===session.user.id&&!get('app').hidden)return;
+ clearSession();user=session.user;
+ const {data,error}=await client.from('work_board_members').select('role').eq('user_id',user.id).maybeSingle();
+ if(error||!data)throw new Error('등록된 팀원만 접속할 수 있습니다. 관리자에게 팀원 등록을 요청하세요.');
+ role=data.role;
+ try{readCounts=JSON.parse(localStorage.getItem('work-board-reads:'+user.id))??{};}catch{}
+ await refresh(true);
+ get('account').textContent=user.email;
+ get('settingsOpen').hidden=role!=='admin';get('loginPanel').hidden=true;get('app').hidden=false;
+ if(revision<0){clearSession();throw new Error('업무 보드를 불러오지 못했습니다. Supabase 설정을 확인해 주세요.');}
+ channel=client.channel('shared-work-board')
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'work_board_state',filter:'id=eq.1'},()=>void refresh())
+  .subscribe();
+}
+get('loginForm').onsubmit=async e=>{
+ e.preventDefault();const notice=get('authNotice'),button=get('loginButton');
+ if(!client)return;
+ button.disabled=true;notice.textContent='로그인 확인 중…';
+ try{
+  const {data,error}=await client.auth.signInWithPassword({email:get('email').value.trim(),password:get('password').value});
+  if(error)throw new Error('로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요.');
+  await enterBoard(data.session);get('password').value='';notice.textContent='';
+ }catch(error){await client.auth.signOut({scope:'local'});clearSession();notice.textContent=error.message;}
+ finally{button.disabled=false;}
+};
+get('logout').onclick=async()=>{
+ await client.auth.signOut({scope:'local'});clearSession();get('authNotice').textContent='';
+};
+async function init(){
+ if(!client){
+  get('authNotice').textContent='로그인 모듈을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';
+  get('loginButton').disabled=true;return;
+ }
+ client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearSession();});
+ try{
+  const {data,error}=await client.auth.getSession();
+  if(error)throw error;
+  await enterBoard(data.session);
+ }catch(error){await client.auth.signOut({scope:'local'});clearSession();get('authNotice').textContent=error.message;}
+}
+setInterval(()=>void refresh(),4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 function choices(key){return catalog[key];}
 function updateOptions(){
  for(const key of ['stage','category','owner'])get(key+'Options').replaceChildren(...choices(key).map(v=>option(v)));
@@ -118,7 +222,7 @@ function drawProjects(){
  get('currentProject').textContent=project||'등록된 프로젝트 없음';
  get('add').disabled=!project;
  get('projects').replaceChildren(...choices('project').filter(name=>name!==project).map(name=>
-  button(name,()=>{project=name;resetFilters();save();openTask(null);drawProjects();},'project')
+  button(name,()=>{project=name;resetFilters();openTask(null);drawProjects();},'project')
  ));
 }
 const taskContent=task=>task.description||task.title||'';
@@ -182,7 +286,7 @@ function drawList(){
   };
   status.append(statusSelect);
   const total=t.messages.length;
-  const unread=t.messages.slice(t.readCount??0).filter(message=>message.author!=='나').length;
+  const unread=t.messages.slice(readCounts[t.id]??0).filter(message=>message.authorId!==user?.id).length;
   const label=unread?'새 메시지 '+unread:total?'확인함 '+total:'채팅 없음';
   const tone=unread?'chat-unread':total?'chat-read':'chat-empty';
   const chat=el('td'),chatButton=button(label,()=>{openTask(expanded?null:t.id);get('chatInput')?.focus();},'btn chat-button '+tone);
@@ -192,11 +296,11 @@ function drawList(){
   return row;
  }));
 }
-function openTask(id){
+function openTask(id,updateRead=true){
  const input=get('chatInput');if(selected&&input)drafts.set(selected,input.value);
  selected=id;
  const task=tasks.find(t=>t.id===id);
- if(task&&(task.readCount??0)!==task.messages.length){task.readCount=task.messages.length;save();}
+ if(task&&updateRead)markRead(task);
  drawList();drawDetail();
 }
 function drawDetail(){
@@ -214,15 +318,15 @@ function drawDetail(){
   if(!t.messages.length)history.append(el('p','이 업무에 첫 메시지를 남겨보세요.','muted'));
   for(const m of t.messages){
    const message=el('article','','message'),text=el('p');appendLinks(text,m.text);
-   message.append(el('strong',m.author),el('time',m.time),text);history.append(message);
+   message.append(el('strong',m.authorId===user?.id?'나':m.author),el('time',m.time),text);history.append(message);
   }
   history.scrollTop=history.scrollHeight;
  }
  send.append(el('button','보내기','btn primary'));form.append(label,input,send);
  form.onsubmit=e=>{
   e.preventDefault();const text=input.value.trim();if(!text)return;
-  t.messages.push({text,author:'나',time:new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})});
-  t.readCount=t.messages.length;
+  t.messages.push({text,authorId:user.id,author:user.email,time:new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})});
+  markRead(t);
   drafts.delete(t.id);input.value='';save();messages();drawList();input.focus();
  };
  chat.append(history,form);detail.append(chat);messages();
@@ -344,6 +448,6 @@ get('settingsEditor').onsubmit=e=>{
  drawProjects();openTask(selected);closeSettingsEditor();drawSettings();
  get(key==='project'?'settingsAdd':'settingsKind').focus();
 };
-updateOptions();drawProjects();drawList();
+void init();
 </script>
 </html>
