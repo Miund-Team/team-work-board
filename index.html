@@ -382,7 +382,7 @@ button,input,select,textarea{font-family:inherit}
 <p class="feedback" id="resourcesFeedback" role="status"></p>
 </main>
 <main id="racingView" hidden>
-<header class="top"><h1>초성레이싱</h1></header>
+<header class="top"><h1>초성게임</h1></header>
 <div class="race-settings">
  <button class="btn primary" id="raceJoin" type="button">참가하기</button><button class="btn" id="raceLeave" type="button">참가 취소</button>
  <div class="race-setting"><label for="raceLength">글자 수</label><input id="raceLength" class="field" type="number" min="1" max="12" step="1" value="2"></div>
@@ -399,8 +399,8 @@ button,input,select,textarea{font-family:inherit}
 <form class="race-answer-form" id="raceAnswerForm"><div><label for="raceAnswer">내 답안</label><input id="raceAnswer" class="field" placeholder="초성에 맞는 단어" maxlength="12" required></div><button id="raceSendAnswer" class="btn primary">답안 제출</button></form>
 <div class="race-players" id="racePlayers"></div>
 <section class="race-chat" aria-labelledby="raceChatTitle">
- <div class="race-chat-heading"><h2 id="raceChatTitle">초성레이싱 채팅</h2><button class="btn danger" id="raceChatReset" type="button" hidden>채팅 초기화</button></div>
- <div class="race-chat-log" id="raceChatLog" role="log" aria-label="초성레이싱 채팅 내역"></div>
+ <div class="race-chat-heading"><h2 id="raceChatTitle">초성게임 채팅</h2><button class="btn danger" id="raceChatReset" type="button" hidden>채팅 초기화</button></div>
+ <div class="race-chat-log" id="raceChatLog" role="log" aria-label="초성게임 채팅 내역"></div>
  <form class="race-chat-form" id="raceChatForm">
   <div><label for="raceChatMessage">메시지</label><input class="field" id="raceChatMessage" required maxlength="1000" placeholder="로그인 계정으로 메시지 보내기"></div>
   <button class="btn primary">보내기</button>
@@ -511,7 +511,7 @@ const boardPages=[
  {key:'leave',label:'연차계획',icon:['M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2']},
  {key:'suggestions',label:'건의사항',icon:['M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z','M8 9h8m-8 4h5']},
  {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']},
- {key:'racing',label:'초성레이싱',icon:['M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0']}
+ {key:'racing',label:'초성게임',icon:['M6.5 7h11a3 3 0 0 1 2.9 2.4l1.1 5.1a2.3 2.3 0 0 1-3.8 2.2L15.8 15H8.2l-1.9 1.7a2.3 2.3 0 0 1-3.8-2.2l1.1-5.1A3 3 0 0 1 6.5 7Z','M6 11h4m-2-2v4m7.5-2h.01m2.5 2h.01']}
 ];
 const palette={
  gray:['회색','#edf0ed','#43564b'],
@@ -1914,7 +1914,7 @@ async function refreshRacing(){
   if(Number.isFinite(serverMs))raceClockAnchor={serverMs,localMs:(sent+received)/2};
   receiveRacing(data.game);
  }catch{
-  if(epoch===raceEpoch)get('raceError').textContent='초성레이싱을 불러오지 못했습니다. 잠시 후 다시 연결합니다.';
+  if(epoch===raceEpoch)get('raceError').textContent='초성게임을 불러오지 못했습니다. 잠시 후 다시 연결합니다.';
  }finally{if(epoch===raceEpoch)raceLoading=false;}
 }
 async function raceAction(action,details={}){
@@ -2049,7 +2049,7 @@ get('raceAnswerForm').onsubmit=async e=>{
  if(text&&roundId&&await raceAction('answer',{text,roundId})){input.value='';input.focus();}
 };
 get('raceChatReset').onclick=async()=>{
- if(role!=='admin'||!raceState?.chat.length||!window.confirm('초성레이싱 채팅 전체를 초기화할까요? 삭제한 메시지는 복구할 수 없습니다.'))return;
+ if(role!=='admin'||!raceState?.chat.length||!window.confirm('초성게임 채팅 전체를 초기화할까요? 삭제한 메시지는 복구할 수 없습니다.'))return;
  if(await raceAction('chat_clear'))raceEdit=null;
 };
 get('raceChatForm').onsubmit=async e=>{
