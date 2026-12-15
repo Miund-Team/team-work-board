@@ -267,6 +267,32 @@ button,input,select,textarea{font-family:inherit}
 @media(prefers-reduced-motion:reduce){.race-spark{animation:none;opacity:.7;transform:translate(var(--spark-x),var(--spark-y))}}
 .race-host-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:7px 0}
 .race-host-controls label{margin:0}.race-host-controls .field{width:auto;max-width:225px}
+/* Project overview  */
+#boardView .top h1{text-align:left;color:#213d34}
+.studio-progress{padding:18px 20px;background:#f3f8f4;border:1px solid #dae7de;border-radius:14px;margin:8px 0 14px}
+.studio-heading,.studio-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#studioView .top{display:flex;justify-content:space-between;align-items:center;gap:10px 16px}
+#studioView .top h1{text-align:left;color:#213d34}
+.studio-project-title{font-size:21px;color:#213d34}
+.studio-heading .actions{justify-content:flex-end}
+.studio-ratio{font-variant-numeric:tabular-nums}
+.studio-ratio{font-size:14px;color:#295947;font-weight:750}
+.studio-track{height:7px;background:#dce8e0;border-radius:8px;overflow:hidden;margin:12px 0}
+.studio-fill{height:100%;background:#387d65}
+.studio-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:7px}
+.studio-metric{border:1px solid #dde8df;border-radius:8px;background:#fff;padding:7px 9px;color:#334b40;font-size:13px}
+.studio-metric strong{display:block;font-size:20px;color:#223e33}
+.studio-team{margin-top:12px;border-top:1px solid #dae7de;padding-top:10px}
+.studio-team summary{cursor:pointer;font-weight:750;color:#294d3e}
+.studio-owners{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin-top:8px}
+.studio-owner{min-width:0;border:1px solid #dde8df;background:white;border-radius:9px;padding:8px 10px}
+.studio-owner .text-button{display:block;margin-bottom:4px;color:#295947}
+.studio-owner p,.studio-deadline-list p{font-size:13px;overflow-wrap:anywhere;color:#455e52}
+.studio-owner ul,.studio-deadline-list ul{padding-inline-start:17px;margin:6px 0 0;font-size:13px;line-height:1.5}
+.studio-owner li,.studio-deadlines li{overflow-wrap:anywhere}
+.studio-list-heading{margin:18px 0 9px}
+.chat-window .studio-progress,.chat-window .studio-list-heading{display:none}
+@media(max-width:690px){.studio-progress{padding:12px}.studio-list-heading{gap:8px}}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -290,6 +316,7 @@ button,input,select,textarea{font-family:inherit}
 </section>
 <dl class="overview-card overview-unread"><dt>읽지 않은 메시지</dt><dd id="overviewUnread">0</dd></dl>
 </div>
+<section class="studio-list-heading" id="studioListHeading" aria-labelledby="studioListTitle"><h2 id="studioListTitle" tabindex="-1">업무 목록</h2><div class="actions"><button class="btn" id="studioAll" type="button" aria-pressed="true">전체 업무</button><button class="btn" id="studioMine" type="button" aria-pressed="false" aria-describedby="studioMineHint">내 업무</button></div><p class="muted" id="studioMineHint" hidden>내 업무를 보려면 닉네임을 담당자 이름과 동일하게 설정해 주세요.</p></section>
 <section class="filters" aria-label="업무 필터">
 <div class="search"><label for="search">업무 검색</label><input id="search" class="field" type="search" placeholder="업무 내용 검색"></div>
 <div><label for="stageFilter">설계 단계</label><select id="stageFilter" class="field"></select></div>
@@ -301,6 +328,11 @@ button,input,select,textarea{font-family:inherit}
 <div class="summary order-toolbar"><p class="muted" id="count" aria-live="polite"></p><button class="btn" id="orderToggle" type="button" aria-pressed="false">업무 순서 변경</button></div>
 <div class="board" id="board"><section class="table-wrap" aria-label="업무 목록"><table class="tasks"><colgroup><col class="work-classification" span="3"><col class="work-description"><col class="work-followup"><col class="work-status"><col class="work-chat"></colgroup><thead><tr><th scope="col">설계 단계</th><th scope="col">업무 구분</th><th scope="col">담당자</th><th scope="col">업무 내용</th><th scope="col">기한</th><th scope="col">진행상태</th><th scope="col">채팅</th></tr></thead><tbody id="tasks"></tbody></table><p class="empty muted" id="empty" hidden></p></section><section class="detail" id="detail" aria-label="업무 채팅" hidden></section></div>
 <p class="feedback" id="feedback" role="status"></p>
+</main>
+<main id="studioView" aria-labelledby="studioHeading" hidden>
+<header class="top"><div><h1 id="studioHeading">전체 프로젝트 현황</h1></div><button id="studioAddProject" class="btn primary" type="button" hidden>프로젝트 등록</button></header>
+<p id="studioFeedback" class="feedback" role="status"></p>
+<div id="studioProjects"></div>
 </main>
 <main id="leaveView" hidden>
 <header class="top"><h1>연차계획</h1></header>
@@ -493,6 +525,7 @@ function applyBoard(data){
   project=tasks.find(task=>task.id===selected)?.project??project;
  }else if(selected&&!tasks.some(task=>task.id===selected))selected=null;
  updateOptions();drawProjects();openTask(selected,!document.hidden);
+ if(activePage==='studio')renderStudio();
  if(activePage==='suggestions')renderSuggestions();
  setLeaveYears();
  if(activePage==='resources')renderResources();
@@ -527,7 +560,7 @@ async function save(chatChange=null){
  if(!user||saving)return;
  const snapshot=chatChange?null:structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,resources,boardAlerts,leaveData});
  const accountId=user.id;
- const feedback=get(activePage==='suggestions'?'suggestionsFeedback':activePage==='resources'?'resourcesFeedback':activePage==='leave'?'leaveFeedback':'feedback');
+ const feedback=get(activePage==='suggestions'?'suggestionsFeedback':activePage==='resources'?'resourcesFeedback':activePage==='leave'?'leaveFeedback':activePage==='studio'?'studioFeedback':'feedback');
  saving=true;get('app').inert=true;feedback.textContent='공용 보드에 저장 중…';
  try{
   const {data,error}=chatChange
@@ -556,7 +589,7 @@ function clearSession(){
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
- get('boardView').hidden=false;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;resetRacing();
+ get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;resetRacing();
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
 }
@@ -572,6 +605,7 @@ async function enterBoard(session){
  updateAccountLabel();
  get('settingsOpen').hidden=role!=='admin';get('loginPanel').hidden=true;get('app').hidden=false;
  if(revision<0){clearSession();throw new Error('업무 보드를 불러오지 못했습니다. Supabase 설정을 확인해 주세요.');}
+ if(!chatWindowTask)showPage('studio');
  channel=client.channel('shared-work-board')
   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'work_board_state',filter:'id=eq.1'},()=>void refresh())
   .subscribe();
@@ -706,6 +740,8 @@ function menuItems(){
 function showPage(page){
  activePage=page;
  get('boardView').hidden=page!=='projects';
+ get('studioView').hidden=page!=='studio';
+ if(page==='studio'){get('studioAddProject').hidden=role!=='admin';renderStudio();}
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
@@ -734,7 +770,8 @@ function menuGraphic(paths){
 function drawProjects(){
  projectFit(get('heading')).textContent=project||'등록된 프로젝트 없음';
  get('add').disabled=!project;
- get('projects').replaceChildren(...menuItems().map(entry=>{
+ const studioMenu={label:'전체 프로젝트 현황',page:'studio',icon:['M4 5h16v14H4z','M8 10v5m4-7v7m4-4v4']};
+ get('projects').replaceChildren(...[studioMenu,...menuItems()].map(entry=>{
   if(entry.page==='divider'){
    const divider=el('div','','menu-divider');
    divider.setAttribute('aria-hidden','true');return divider;
@@ -1062,12 +1099,107 @@ function removeWork(task){
  if(selected===task.id){selected=null;drawDetail();}
  drawList();void save();
 }
+function studioMyOwner(){
+ const nickname=currentNickname();
+ return choices('owner').includes(nickname)?nickname:'';
+}
+const studioClosed=new Set(['완료','확정']);
+const studioActive=new Set(['진행 중','검토 중']);
+function studioJumpToList(){
+ const title=get('studioListTitle');
+ title.focus({preventScroll:true});
+ title.scrollIntoView({block:'start'});
+}
+function studioScope(owner){
+ resetFilters();
+ const field=get('ownerFilter');
+ if(owner&&choices('owner').includes(owner))field.value=owner;
+ drawList();
+ studioJumpToList();
+}
+get('studioAll').onclick=()=>studioScope('');
+get('studioMine').onclick=()=>{const owner=studioMyOwner();if(owner)studioScope(owner);};
+function openStudioProject(name,owner){
+ if(project!==name){project=name;openTask(null);}
+ showPage('projects');
+ studioScope(owner);
+}
+function studioProjectCard(name,projectTasks,today){
+ const card=el('article','','studio-progress');
+ const total=projectTasks.length;
+ const counts=new Map();
+ const owners=new Map();
+ for(const task of projectTasks){
+  counts.set(task.status,(counts.get(task.status)??0)+1);
+  if(!owners.has(task.owner))owners.set(task.owner,[]);
+  owners.get(task.owner).push(task);
+ }
+ const closed=[...studioClosed].reduce((sum,status)=>sum+(counts.get(status)??0),0);
+ const percent=total?Math.round(closed/total*100):0;
+ const heading=el('header','','studio-heading');
+ const actions=el('div','','actions');
+ actions.append(el('span',total?'완료·확정 '+closed+'/'+total+'건 · '+percent+'%':'등록된 업무 없음','studio-ratio'),
+  button('업무 보드 열기',()=>openStudioProject(name,''),'btn'));
+ actions.lastChild.setAttribute('aria-label',name+' 업무 보드 열기');
+ heading.append(el('h2',name,'studio-project-title'),actions);
+ const track=el('div','','studio-track'),fill=el('div','','studio-fill');
+ track.setAttribute('aria-hidden','true');fill.style.width=percent+'%';track.append(fill);
+ card.append(heading,track);
+ const metricGrid=el('div','','studio-metrics');
+ const metrics=[['전체',total],...choices('status').map(status=>[status,counts.get(status)??0])];
+ metricGrid.replaceChildren(...metrics.map(([label,count])=>{
+  const item=el('div',label,'studio-metric');
+  item.append(el('strong',String(count)));return item;
+ }));
+ card.append(metricGrid);
+ const summaries=[...owners].map(([owner,work])=>{
+  const card=el('article','','studio-owner');
+  const active=work.filter(task=>studioActive.has(task.status));
+  card.append(button(owner,()=>openStudioProject(name,owner),'text-button'));
+  card.append(el('p','진행·검토 '+active.length+'건 · 전체 '+work.length+'건'));
+  if(active.length){
+   const list=el('ul');
+   for(const task of active.slice(0,2))list.append(el('li',taskLabel(task)+' · '+task.status));
+   if(active.length>2)list.append(el('li','외 '+(active.length-2)+'건'));
+   card.append(list);
+  }else card.append(el('p','현재 진행·검토 중인 업무 없음'));
+  return card;
+ });
+ const team=el('details','','studio-team'),teamGrid=el('div','','studio-owners');
+ team.open=true;
+ teamGrid.replaceChildren(...(summaries.length?summaries:[el('p','등록된 담당 업무가 없습니다.')]));
+ team.append(el('summary','담당자별 현재 업무'),teamGrid);card.append(team);
+ const upcoming=projectTasks.filter(task=>task.due>=today&&!studioClosed.has(task.status))
+  .sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
+ const list=el('ul');
+ for(const task of upcoming)list.append(el('li',task.due+' · '+taskLabel(task)+' · '+task.owner));
+ const deadlines=el('details','','studio-team studio-deadlines'),deadlineList=el('div','','studio-deadline-list');
+ deadlines.open=true;
+ deadlineList.append(upcoming.length?list:el('p','예정된 마감이 없습니다.'));
+ deadlines.append(el('summary','다가오는 마감'),deadlineList);card.append(deadlines);
+ return card;
+}
+function renderStudio(){
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+ const projects=choices('project');
+ const cards=projects.map(name=>studioProjectCard(name,tasks.filter(task=>task.project===name),today));
+ get('studioProjects').replaceChildren(...(cards.length?cards:[el('p','등록된 프로젝트가 없습니다.','muted')]));
+}
+function updateStudioScope(){
+ const owner=get('ownerFilter').value;
+ get('studioAll').setAttribute('aria-pressed',String(!owner));
+ const mine=studioMyOwner(),button=get('studioMine');
+ button.setAttribute('aria-pressed',String(Boolean(mine)&&owner===mine));
+ button.disabled=!mine;
+ get('studioMineHint').hidden=Boolean(mine);
+}
 function drawList(){
  const q=get('search').value.trim().toLowerCase();
  const filters=filterKeys.map(key=>[key,get(key+'Filter').value]);
  const projectTasks=tasks.filter(t=>t.project===project);
  const visible=projectTasks.filter(t=>filters.every(([key,value])=>!value||t[key]===value)&&(!q||taskContent(t).toLowerCase().includes(q)));
  drawProjectNotes();
+ updateStudioScope();
  get('overviewUnread').textContent=String(projectTasks.reduce((total,t)=>total+unreadCount(t),0));
  get('count').textContent=visible.length+'개 업무';
  const toggle=get('orderToggle');
@@ -1363,9 +1495,15 @@ function openSettingsEditor(action,value=''){
 const settingsKind=get('settingsKind');
 settingsKind.replaceChildren(...Object.entries(settingsKinds).map(([key,label])=>option(key,label)),option('menu','메뉴 순서'));
 settingsKind.value='project';
-get('settingsOpen').onclick=()=>{
+function openProjectSettings(){
  settingsKind.value='project';
  closeSettingsEditor();drawSettings();get('settings').showModal();
+}
+get('settingsOpen').onclick=openProjectSettings;
+get('studioAddProject').onclick=()=>{
+ if(role!=='admin'||saving)return;
+ openProjectSettings();
+ openSettingsEditor('add');
 };
 get('settingsClose').onclick=()=>get('settings').close();
 settingsKind.onchange=()=>{closeSettingsEditor();drawSettings();};
@@ -1422,6 +1560,7 @@ get('settingsEditor').onsubmit=e=>{
  const followFilter=action!=='add'&&filter?.value===value;
  save();updateOptions();if(followFilter)filter.value=next;
  drawProjects();openTask(selected);closeSettingsEditor();drawSettings();
+ if(key==='project'&&activePage==='studio')renderStudio();
  get(key==='project'?'settingsAdd':'settingsKind').focus();
 };
 const currentLeaveYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Seoul'}).format(new Date()));
