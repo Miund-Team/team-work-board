@@ -315,6 +315,52 @@ button,input,select,textarea{font-family:inherit}
 .leave-order-controls .btn{padding:4px 8px}
 .leave-work-status{display:inline-block;margin:2px;padding:3px 8px;border-radius:20px;background:#ffead4;color:#864314;font-size:13px;font-weight:700;white-space:nowrap}
 .leave-work-status[data-working="true"]{background:#e0f2e5;color:#25603d}
+#toolsView .top h1{text-align:left}
+.utility-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.utility-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.calculator-input{text-align:right;font-variant-numeric:tabular-nums}
+.utility-result{display:block;padding:10px 0;min-height:52px;overflow-wrap:anywhere;text-align:right;font-variant-numeric:tabular-nums;font-size:22px;font-weight:750}
+.utility-result[data-error="true"]{font-size:14px;color:#8f372e}
+.utility-calculator,.utility-calculator form{display:flex;flex-direction:column}
+.utility-calculator form,.utility-calculator .calculator-keys{flex:1}
+.calculator-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(42px,1fr);gap:6px}
+.calculator-keys .btn{min-height:42px;padding:6px}
+.area-inputs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.area-reference{margin-top:10px}
+.utility-stack{display:grid;gap:16px;min-width:0}
+.utility-card .utility-reset{margin-top:8px}
+@media(max-width:780px){.utility-grid{grid-template-columns:1fr}}
+#childcareView .top h1{text-align:left}
+.childcare-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.childcare-parameters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;max-width:410px;margin-bottom:14px}
+.childcare-area .muted{margin-top:6px}
+.childcare-capacity-total{display:block;background:#edf3ed;font-weight:750;font-variant-numeric:tabular-nums}
+.childcare-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.childcare-count{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f5f9f6}
+.childcare-count label{margin-top:0;font-weight:700}
+.childcare-count p{font-size:12px;margin-top:5px;white-space:nowrap}
+.childcare-results{margin-top:14px}
+.childcare-results .table-wrap{margin-top:10px}
+.childcare-table{min-width:500px;font-variant-numeric:tabular-nums}
+.childcare-table td,.childcare-table th{text-align:center}
+.childcare-table td .field{width:95px;text-align:center}
+.childcare-table tfoot{font-weight:750;background:#e5efe7}
+.childcare-note{margin-top:10px}
+.childcare-reference{margin-top:14px}
+.childcare-reference .table-wrap{margin-top:10px}
+.childcare-reference table{min-width:590px}
+.childcare-reference th,.childcare-reference td{text-align:center;vertical-align:middle;border-bottom:1px solid var(--line)}
+.childcare-reference tbody>tr:last-child>*,.childcare-reference tbody>tr>td[rowspan]{border-bottom:0}
+.childcare-table .childcare-age-row th{padding:8px 12px;text-align:left;background:#e6f0e8;color:#285142;border-top:1px solid #b8cfc0}
+.childcare-table .childcare-age-row:first-child th{border-top:0}
+.childcare-reference .reference-source{margin-top:10px}
+.childcare-legal-summary{margin-top:14px}
+.childcare-legal-summary h2{margin-bottom:10px}
+.childcare-legal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:9px}
+.childcare-legal-grid>div{background:#f1f6f2;border:1px solid #dde8df;border-radius:9px;padding:10px 12px}
+.childcare-legal-grid dt{font-size:14px;font-weight:750}
+.childcare-legal-grid dd{font-size:19px;color:#285142;font-weight:750;margin:6px 0;font-variant-numeric:tabular-nums}
+.childcare-legal-notes{font-size:14px;margin:10px 0 0;padding-inline-start:20px;line-height:1.5}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -381,6 +427,89 @@ button,input,select,textarea{font-family:inherit}
 <section class="resource-list" id="resourceList" aria-label="공유 자료 목록"></section>
 <p class="feedback" id="resourcesFeedback" role="status"></p>
 </main>
+<main id="childcareView" aria-labelledby="childcareHeading" hidden>
+<header class="top"><div><h1 id="childcareHeading">보육실 면적 계산</h1></div></header>
+<section class="utility-card childcare-settings" aria-labelledby="childcareSetup">
+<div class="childcare-heading"><h2 id="childcareSetup">기준 면적 및 연령별 보육실 수</h2><div class="actions"><button class="btn" id="childcareReset" type="button">초기화</button></div></div>
+<div class="childcare-parameters">
+<div class="childcare-area"><label for="childcareArea">1인당 면적 (㎡)</label><input class="field" id="childcareArea" type="number" min="0" step="any" value="2.64" inputmode="decimal"><p id="childcareAreaPyeong" class="muted"></p></div>
+<div class="childcare-area"><label for="childcareCapacity">인가정원 (명)</label><output class="field childcare-capacity-total" id="childcareCapacity" aria-live="polite">0</output><p class="muted">보육실에 입력한 인원 합계</p></div>
+</div>
+<div id="childcareRoomCounts" class="childcare-counts"></div>
+<p id="childcareFeedback" class="feedback" role="status"></p>
+</section>
+<section class="utility-card childcare-results" aria-labelledby="childcareResultsHeading">
+<h2 id="childcareResultsHeading">보육실별 산출표</h2>
+<div class="table-wrap"><table class="leave-table childcare-table"><thead><tr><th scope="col">보육실</th><th scope="col">인원 (명)</th><th scope="col">최소면적 (㎡)</th><th scope="col">최소평수 (평)</th><th scope="col">교사수 (명)</th></tr></thead><tbody id="childcareRooms"></tbody><tfoot><tr><th scope="row">합계</th><td id="childcareTotalPeople">0</td><td id="childcareTotalArea">0.00</td><td id="childcareTotalPyeong">0.00</td><td id="childcareTotalTeachers">0</td></tr></tfoot></table></div>
+<p class="muted childcare-note">교사수는 보육실별 올림으로 계산합니다. 입력한 기준에 따른 보육실 산출값입니다.</p>
+</section>
+<section class="utility-card childcare-legal-summary" aria-labelledby="childcareLegalSummaryHeading">
+<h2 id="childcareLegalSummaryHeading">정원 기준 시설 검토</h2>
+<p id="childcareLegalPrompt" class="muted">보육실 인원을 입력하면 정원 합계에 해당하는 면적과 설치 기준을 표시합니다.</p>
+<div id="childcareLegalOutput" hidden>
+<dl class="childcare-legal-grid">
+<div><dt>최소 시설면적 <span class="muted">(놀이터 제외)</span></dt><dd id="childcareLegalFacility"></dd><p id="childcareLegalFacilityBasis" class="muted"></p></div>
+<div><dt>최소 보육실 면적 합계</dt><dd id="childcareLegalRoom"></dd><p id="childcareLegalRoomBasis" class="muted"></p></div>
+<div><dt>놀이터 필요면적</dt><dd id="childcareLegalPlayground"></dd><p id="childcareLegalPlaygroundBasis" class="muted"></p></div>
+</dl>
+<ul id="childcareLegalNotes" class="childcare-legal-notes"></ul>
+</div>
+<p class="muted childcare-note">입력한 설계 정원 기준의 검토값입니다. 실제 면적 인정 범위와 예외 적용 여부는 관할 인가부서에서 확인하세요.</p>
+</section>
+<section class="utility-card childcare-reference" aria-labelledby="childcareLegalHeading">
+<h2 id="childcareLegalHeading">법적 면적 기준</h2>
+<div class="table-wrap"><table class="leave-table">
+<thead><tr><th scope="col">시설 규모</th><th scope="col">어린이집 시설면적<br>(놀이터 제외)</th><th scope="col">보육실 면적</th><th scope="col">놀이터 면적</th><th scope="col">산정 기준</th></tr></thead>
+<tbody><tr><th scope="row">50인 미만</th><td rowspan="2">영유아 1인당 4.29㎡</td><td rowspan="2">영유아 1인당 2.64㎡</td><td>—</td><td rowspan="2">적용되는 면적 기준별로 산정한 인원 중<br>가장 적은 수를 정원으로 적용</td></tr>
+<tr><th scope="row">50인 이상</th><td>영유아 1인당 3.5㎡<br>정원 구간별 산정은 아래 표 참조</td></tr></tbody>
+</table></div>
+<p class="muted reference-source">영유아보육법 시행규칙 [별표 1] 어린이집의 설치기준 참고.</p>
+</section>
+<section class="utility-card childcare-reference" aria-labelledby="childcarePlaygroundHeading">
+<h2 id="childcarePlaygroundHeading">놀이터 면적 기준</h2>
+<div class="table-wrap"><table class="leave-table">
+<thead><tr><th scope="col">정원</th><th scope="col">면적 산정 기준</th><th scope="col">비고</th></tr></thead>
+<tbody>
+<tr><th scope="row">50~99인</th><td>정원 × 45% × 3.5㎡</td><td>해당 정원의 45% 적용</td></tr>
+<tr><th scope="row">100~129인</th><td>100명 × 45% × 3.5㎡</td><td>45명 기준</td></tr>
+<tr><th scope="row">130~159인</th><td>130명 × 40% × 3.5㎡</td><td>52명 기준</td></tr>
+<tr><th scope="row">160~199인</th><td>160명 × 40% × 3.5㎡</td><td>64명 기준</td></tr>
+<tr><th scope="row">200~249인</th><td>200명 × 35% × 3.5㎡</td><td>70명 기준</td></tr>
+<tr><th scope="row">250~300인</th><td>250명 × 35% × 3.5㎡</td><td>87명 기준</td></tr>
+</tbody></table></div>
+<p class="muted childcare-note">산출 면적의 소수점 이하는 절사합니다. 12개월 미만의 영아만 보육하는 시설은 이 기준에서 제외됩니다.</p>
+<p class="muted reference-source">해당년도 보육사업안내 · 놀이터 면적 기준 참고.</p>
+</section></main>
+<main id="toolsView" aria-labelledby="toolsHeading" hidden>
+<header class="top"><div><h1 id="toolsHeading">계산기 &amp; 단위변환</h1></div></header>
+<div class="utility-grid">
+<section class="utility-card utility-calculator" aria-labelledby="calculatorHeading">
+<h2 id="calculatorHeading">계산기</h2>
+<form id="calculatorForm">
+<label for="calculatorInput">수식</label><input id="calculatorInput" class="field calculator-input" type="text" maxlength="160" placeholder="(12 + 8) × 3" autocomplete="off">
+<output id="calculatorOutput" for="calculatorInput" class="utility-result" aria-live="polite">0</output>
+<div class="calculator-keys" id="calculatorKeys"></div>
+</form></section>
+<div class="utility-stack"><section class="utility-card" aria-labelledby="areaHeading">
+<h2 id="areaHeading">평 ↔ ㎡ 변환</h2>
+<div class="area-inputs">
+<div><label for="areaPyeong">평</label><input class="field" id="areaPyeong" type="text" inputmode="decimal" placeholder="예: 30" maxlength="32" autocomplete="off"></div>
+<div><label for="areaSquareMeters">㎡</label><input class="field" id="areaSquareMeters" type="text" inputmode="decimal" placeholder="예: 99.17" maxlength="32" autocomplete="off"></div>
+</div>
+<p class="muted area-reference">1평 ≈ 3.305785㎡</p>
+<p class="feedback" id="areaFeedback" role="status"></p>
+<button class="btn utility-reset" id="areaReset" type="button">초기화</button>
+</section>
+<section class="utility-card" aria-labelledby="lengthHeading">
+<h2 id="lengthHeading">cm ↔ in 변환</h2>
+<div class="area-inputs">
+<div><label for="lengthCm">센티미터 (cm)</label><input class="field" id="lengthCm" type="text" inputmode="decimal" placeholder="예: 30" maxlength="32" autocomplete="off"></div>
+<div><label for="lengthIn">인치 (in)</label><input class="field" id="lengthIn" type="text" inputmode="decimal" placeholder="예: 12" maxlength="32" autocomplete="off"></div>
+</div>
+<p class="muted area-reference">1in = 2.54cm</p>
+<p class="feedback" id="lengthFeedback" role="status"></p>
+<button class="btn utility-reset" id="lengthReset" type="button">초기화</button>
+</section></div></div></main>
 <main id="racingView" hidden>
 <header class="top"><h1>초성게임</h1></header>
 <div class="race-settings">
@@ -511,6 +640,8 @@ const boardPages=[
  {key:'leave',label:'연차계획',icon:['M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2']},
  {key:'suggestions',label:'건의사항',icon:['M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z','M8 9h8m-8 4h5']},
  {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']},
+ {key:'childcare',label:'보육실 면적 계산',icon:['M4 4h16v16H4z M4 11h16 M11 4v7 M11 15v5']},
+ {key:'tools',label:'계산기 & 단위변환',icon:['M6 3h12v18H6z M9 7h6 M9 11h1m4 0h1m-6 3h1m4 0h1m-6 3h1m4 0h1']},
  {key:'racing',label:'초성게임',icon:['M6.5 7h11a3 3 0 0 1 2.9 2.4l1.1 5.1a2.3 2.3 0 0 1-3.8 2.2L15.8 15H8.2l-1.9 1.7a2.3 2.3 0 0 1-3.8-2.2l1.1-5.1A3 3 0 0 1 6.5 7Z','M6 11h4m-2-2v4m7.5-2h.01m2.5 2h.01']}
 ];
 const palette={
@@ -613,7 +744,7 @@ function clearSession(){
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
- get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;resetRacing();
+ get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
 }
@@ -774,6 +905,12 @@ function menuItems(){
   arranged.splice(lastProject+1,0,item);items.delete(item.key);
  }
  arranged.push(...items.values());
+ const toolsIndex=arranged.findIndex(item=>item.page==='tools');
+ const [tools]=arranged.splice(toolsIndex,1);
+ const childcareIndex=arranged.findIndex(item=>item.page==='childcare');
+ const [childcare]=arranged.splice(childcareIndex,1);
+ const gameIndex=arranged.findIndex(item=>item.page==='racing');
+ arranged.splice(gameIndex,0,childcare,tools);
  return arranged;
 }
 function showPage(page){
@@ -787,6 +924,8 @@ function showPage(page){
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
  get('racingView').hidden=page!=='racing';
+ get('toolsView').hidden=page!=='tools';
+ get('childcareView').hidden=page!=='childcare';
  if(page==='leave')renderLeave();
  if(page==='suggestions')renderSuggestions();
  if(page==='resources')renderResources();
@@ -814,7 +953,7 @@ function drawProjects(){
  const entries=[];
  if(role==='admin')entries.push({label:'전체 프로젝트 현황',page:'studioAll',icon:['M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z']});
  entries.push({label:'팀 프로젝트 현황',page:'studio',icon:['M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M20 21v-2a4 4 0 0 0-3-3.9 M17 3.2a4 4 0 0 1 0 7.6']});
- const group=page=>page==='projects'?'projects':page==='racing'?'racing':'shared';
+ const group=page=>page==='projects'?'projects':page==='racing'?'racing':(['tools','childcare'].includes(page))?'tools':'shared';
  let previous='overview';
  for(const entry of menuItems()){
   if(entry.page==='divider'){if(entries.at(-1)?.page!=='divider')entries.push(entry);continue;}
@@ -2058,6 +2197,224 @@ get('raceChatForm').onsubmit=async e=>{
 };
 setInterval(()=>{if(activePage==='racing'&&user)renderRaceClock();},100);
 setInterval(()=>{if(activePage==='racing'&&user)void refreshRacing();},1000);
+
+function calculateUtility(expression){
+ const source=expression.replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-');
+ const tokens=source.match(/\d+(?:\.\d*)?|\.\d+|[()+\-*/]/g)??[];
+ if(!tokens.length||tokens.join('')!==source.replace(/\s/g,''))throw Error('올바른 수식을 입력해 주세요.');
+ let index=0;
+ function factor(){
+  const token=tokens[index++];
+  if(token==='-'||token==='+')return (token==='-'?-1:1)*factor();
+  if(token==='('){
+   const value=sum();
+   if(tokens[index++]!==')')throw Error('괄호를 확인해 주세요.');
+   return value;
+  }
+  if(token===undefined||!/^[\d.]/.test(token))throw Error('올바른 수식을 입력해 주세요.');
+  return Number(token);
+ }
+ function product(){
+  let value=factor();
+  while(tokens[index]==='*'||tokens[index]==='/'){
+   const operator=tokens[index++],next=factor();
+   if(operator==='/'&&next===0)throw Error('0으로 나눌 수 없습니다.');
+   value=operator==='*'?value*next:value/next;
+  }
+  return value;
+ }
+ function sum(){
+  let value=product();
+  while(tokens[index]==='+'||tokens[index]==='-'){
+   const operator=tokens[index++],next=product();
+   value=operator==='+'?value+next:value-next;
+  }
+  return value;
+ }
+ const value=sum();
+ if(index!==tokens.length||!Number.isFinite(value))throw Error('수식 또는 결과 범위를 확인해 주세요.');
+ return Object.is(value,-0)?0:value;
+}
+const calcInput=get('calculatorInput'),calcOutput=get('calculatorOutput');
+get('calculatorForm').onsubmit=event=>{
+ event.preventDefault();
+ try{
+  calcOutput.textContent=Number(calculateUtility(calcInput.value).toPrecision(15)).toString();
+  calcOutput.dataset.error='false';
+ }catch(error){
+  calcOutput.textContent=error.message;
+  calcOutput.dataset.error='true';
+ }
+};
+for(const key of ['초기화','⌫','(','　)','7','8','9','÷','4','5','6','×','1','2','3','−','0','.','+','=']){
+ const label=key.trim();
+ const control=el('button',label,label==='='?'btn primary':'btn');
+ control.type=label==='='?'submit':'button';
+ if(label==='⌫')control.setAttribute('aria-label','한 글자 지우기');
+ if(label!=='=')control.onclick=()=>{
+  if(label==='초기화'){calcInput.value='';calcOutput.textContent='0';calcOutput.dataset.error='false';return;}
+  const start=calcInput.selectionStart??calcInput.value.length,end=calcInput.selectionEnd??start;
+  if(label==='⌫')calcInput.setRangeText('',start===end?Math.max(0,start-1):start,end,'end');
+  else if(calcInput.value.length-(end-start)<calcInput.maxLength)calcInput.setRangeText(label,start,end,'end');
+ };
+ get('calculatorKeys').append(control);
+}
+
+function convertUtilityUnits(raw,ratio){
+ const input=raw.trim();
+ if(!input)return '';
+ if(!/^(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)$/.test(input))throw Error('0 이상의 값을 숫자로 입력해 주세요.');
+ const result=Number(input.replaceAll(',',''))*ratio;
+ return new Intl.NumberFormat('ko-KR',{maximumFractionDigits:8}).format(result);
+}
+function connectUnitConverter(leftId,rightId,feedbackId,resetId,ratio){
+ const left=get(leftId),right=get(rightId),feedback=get(feedbackId);
+ function update(source,target,multiplier){
+  try{target.value=convertUtilityUnits(source.value,multiplier);feedback.textContent='';}
+  catch(error){target.value='';feedback.textContent=error.message;}
+ }
+ left.oninput=()=>update(left,right,ratio);
+ right.oninput=()=>update(right,left,1/ratio);
+ get(resetId).onclick=()=>{left.value='';update(left,right,ratio);left.focus();};
+}
+connectUnitConverter('areaPyeong','areaSquareMeters','areaFeedback','areaReset',400/121);
+connectUnitConverter('lengthCm','lengthIn','lengthFeedback','lengthReset',1/2.54);
+
+
+const childcareRatios=[3,5,7,15,20,20];
+const childcareNumbers=new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const childcareLimit=1000;
+const childcarePeople=childcareRatios.map(()=>[]);
+const childcareCounts=childcareRatios.map(()=>0);
+let childcareRows=[];
+function childcareFormat(value){return Number.isFinite(value)?childcareNumbers.format(value):'—';}
+function calculateChildcareRoom(age,people,rate){
+ const area=rate>0?people*rate:NaN;
+ return {area,pyeong:area*121/400,teachers:Math.ceil(people/childcareRatios[age])};
+}
+const childcareCountFields=childcareRatios.map((ratio,age)=>{
+ const card=el('div','','childcare-count'),label=el('label',age+'세'),input=el('input','','field');
+ label.htmlFor=input.id='childcareCount'+age;
+ input.type='number';input.min='0';input.max=String(childcareLimit);input.step='1';input.value='0';
+ input.setAttribute('aria-label',age+'세 보육실 수');
+ input.oninput=()=>{
+  const value=input.valueAsNumber;
+  if(input.value!==''&&(!Number.isInteger(value)||value<0||value>childcareLimit))return;
+  childcareCounts[age]=Number.isFinite(value)?value:0;
+  renderChildcareRooms();
+ };
+ input.onchange=()=>{input.value=String(childcareCounts[age]);};
+ card.append(label,input,el('p','교사 1명 / 아동 '+ratio+'명','muted'));
+ get('childcareRoomCounts').append(card);
+ return input;
+});
+
+const childcarePlaygroundRanges=[
+ [50,99,null,45],[100,129,100,45],[130,159,130,40],
+ [160,199,160,40],[200,249,200,35],[250,300,250,35]
+];
+function calculateChildcareLegal(capacity){
+ if(!Number.isSafeInteger(capacity)||capacity<1||capacity>300)return null;
+ const range=childcarePlaygroundRanges.find(([start,end])=>capacity>=start&&capacity<=end);
+ let playground=null;
+ if(range){
+  const [start,end,fixed,percent]=range;
+  const basis=fixed??capacity;
+  const raw=basis*percent*35/1000;
+  playground={start,end,basis,percent,raw,area:Math.floor(raw)};
+ }
+ return {facility:capacity*429/100,rooms:capacity*264/100,playground,teacherRoom:capacity>=21};
+}
+function renderChildcareLegal(capacity,designRate){
+ const result=calculateChildcareLegal(capacity);
+ const prompt=get('childcareLegalPrompt'),output=get('childcareLegalOutput');
+ prompt.hidden=Boolean(result);output.hidden=!result;
+ if(!result){
+  prompt.textContent=capacity>300?'정원 300명을 초과했습니다. 시행규칙상 정원 상한을 확인해 주세요.':'보육실 인원을 입력하면 정원 합계에 해당하는 면적과 설치 기준을 표시합니다.';
+  return;
+ }
+ const areaLabel=area=>childcareFormat(area)+'㎡ · 약 '+childcareFormat(area*121/400)+'평';
+ get('childcareLegalFacility').textContent=areaLabel(result.facility);
+ get('childcareLegalFacilityBasis').textContent=capacity+'명 × 4.29㎡ · 보육실 포함';
+ get('childcareLegalRoom').textContent=areaLabel(result.rooms);
+ get('childcareLegalRoomBasis').textContent=capacity+'명 × 법정 기준 2.64㎡';
+ const playground=result.playground;
+ get('childcareLegalPlayground').textContent=playground?areaLabel(playground.area):'일반 설치 기준 미대상';
+ get('childcareLegalPlaygroundBasis').textContent=playground?
+  playground.start+'~'+playground.end+'인 구간 · '+playground.basis+'명 × '+playground.percent+'% × 3.5㎡ = '+childcareFormat(playground.raw)+'㎡, 소수점 이하 절사':
+  '정원 50명 미만';
+ const notes=[];
+ if(result.teacherRoom)notes.push('정원 21명 이상이므로 구획된 교사실을 설치해야 합니다.');
+ if(playground)notes.push('옥외놀이터 설치가 원칙입니다. 12개월 미만 영아만 보육하는 시설은 예외이며, 직장어린이집 등은 요건에 따라 옥내 또는 인근 놀이터를 검토할 수 있습니다.');
+ if(Number.isFinite(designRate)&&designRate>0&&designRate!==2.64)notes.push(
+  designRate<2.64?'산출표에 입력한 설계 면적이 1인당 법정 기준 2.64㎡보다 작습니다.':'산출표의 설계 면적과 이 카드의 법정 최소면적은 각각의 기준값으로 계산됩니다.');
+ get('childcareLegalNotes').replaceChildren(...notes.map(note=>el('li',note)));
+}
+
+function updateChildcareResults(){
+ const rate=get('childcareArea').valueAsNumber;
+ const valid=Number.isFinite(rate)&&rate>0;
+ get('childcareAreaPyeong').textContent=valid?'1인당 약 '+childcareFormat(rate*121/400)+'평':'';
+ get('childcareFeedback').textContent=valid?'':'1인당 면적은 0보다 큰 수로 입력해 주세요.';
+ let totalPeople=0,totalArea=0,totalTeachers=0;
+ for(const {age,index,area,pyeong,teachers} of childcareRows){
+  const people=childcarePeople[age][index]??0;
+  const result=calculateChildcareRoom(age,people,rate);
+  area.textContent=childcareFormat(result.area);
+  pyeong.textContent=childcareFormat(result.pyeong);
+  teachers.textContent=result.teachers;
+  totalPeople+=people;totalArea+=result.area;totalTeachers+=result.teachers;
+ }
+ get('childcareTotalPeople').textContent=totalPeople;
+ get('childcareCapacity').textContent=totalPeople;
+ renderChildcareLegal(totalPeople,rate);
+ get('childcareTotalArea').textContent=childcareFormat(valid?totalArea:NaN);
+ get('childcareTotalPyeong').textContent=childcareFormat(valid?totalArea*121/400:NaN);
+ get('childcareTotalTeachers').textContent=totalTeachers;
+}
+function renderChildcareRooms(){
+ const fragment=document.createDocumentFragment();
+ childcareRows=[];
+ for(const [age,count] of childcareCounts.entries()){
+  if(!count)continue;
+  const group=el('tr','','childcare-age-row');
+  const heading=el('th',age+'세반 · '+count+'실');
+  heading.colSpan=5;heading.scope='row';group.append(heading);fragment.append(group);
+  for(let index=0;index<count;index++){
+   const row=el('tr'),label=el('th',age+'세반 보육실-'+(index+1)),peopleCell=el('td'),input=el('input','','field');
+   label.scope='row';input.type='number';input.min='0';input.step='1';input.inputMode='numeric';
+   input.value=childcarePeople[age][index]??'';
+   input.setAttribute('aria-label',label.textContent+' 인원');
+   input.oninput=()=>{
+    const value=input.valueAsNumber;
+    childcarePeople[age][index]=Number.isSafeInteger(value)&&value>=0?value:0;
+    updateChildcareResults();
+   };
+   input.onchange=()=>{if(input.value!==''&&!input.validity.valid)input.value=String(childcarePeople[age][index]??0);};
+   const area=el('td'),pyeong=el('td'),teachers=el('td');
+   peopleCell.append(input);row.append(label,peopleCell,area,pyeong,teachers);fragment.append(row);
+   childcareRows.push({age,index,area,pyeong,teachers});
+  }
+ }
+ if(!childcareRows.length){
+  const row=el('tr'),cell=el('td','연령별 보육실 수를 입력하면 산출표가 표시됩니다.','muted');
+  cell.colSpan=5;row.append(cell);fragment.append(row);
+ }
+ get('childcareRooms').replaceChildren(fragment);
+ updateChildcareResults();
+}
+function resetChildcareRooms(){
+ get('childcareArea').value='2.64';
+ for(let age=0;age<childcareRatios.length;age++){
+  childcarePeople[age]=[];
+  childcareCounts[age]=0;
+  childcareCountFields[age].value='0';
+ }
+ renderChildcareRooms();
+}
+get('childcareArea').oninput=updateChildcareResults;
+get('childcareReset').onclick=resetChildcareRooms;
+renderChildcareRooms();
 
 void init();
 </script>
