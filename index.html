@@ -2497,7 +2497,7 @@ function renderChildcareRooms(){
   const heading=el('th',age+'세반 · '+count+'실');
   heading.colSpan=5;heading.scope='row';group.append(heading);fragment.append(group);
   for(let index=0;index<count;index++){
-   const row=el('tr'),label=el('th',age+'세반 보육실-'+(index+1)),peopleCell=el('td'),input=el('input','','field');
+   const row=el('tr'),label=el('th',age+'세반 보육실'+(count>1?'-'+(index+1):'')),peopleCell=el('td'),input=el('input','','field');
    label.scope='row';input.type='number';input.min='0';input.step='1';input.inputMode='numeric';
    input.value=childcarePeople[age][index]??'';
    input.setAttribute('aria-label',label.textContent+' 인원');
