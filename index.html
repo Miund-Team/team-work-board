@@ -1556,9 +1556,13 @@ let raceState=null,raceBusy=false,raceLoading=false,raceEpoch=0,raceEdit=null;
 const raceDate=new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Seoul'});
 const raceHostId=()=>raceState?.players.find(player=>player.id===raceState.host)?.id??raceState?.players[0]?.id;
 const raceCanHost=()=>!!user&&(role==='admin'||raceHostId()===user.id);
-const raceIsRunning=()=>raceState?.round?.status==='running'&&Date.parse(raceState.round.deadline)>Date.now();
+let raceClockAnchor=null;
+function raceNow(){
+ return raceClockAnchor?raceClockAnchor.serverMs+(performance.now()-raceClockAnchor.localMs):Date.now();
+}
+const raceIsRunning=(now=raceNow())=>raceState?.round?.status==='running'&&Date.parse(raceState.round.deadline)>now;
 function resetRacing(){
- raceEpoch++;raceState=null;raceEdit=null;raceBusy=false;raceLoading=false;
+ raceEpoch++;raceState=null;raceClockAnchor=null;raceEdit=null;raceBusy=false;raceLoading=false;
  get('raceChatMessage').value='';get('raceAnswer').value='';get('raceError').textContent='';
 }
 function receiveRacing(state){
@@ -1570,9 +1574,13 @@ async function refreshRacing(){
  const epoch=raceEpoch;
  raceLoading=true;
  try{
-  const {data,error}=await client.from('work_board_racing').select('game').eq('id',1).single();
+  const sent=performance.now();
+  const {data,error}=await client.rpc('read_work_board_racing_clock');
+  const received=performance.now();
   if(epoch!==raceEpoch)return;
   if(error)throw error;
+  const serverMs=Date.parse(data.serverNow);
+  if(Number.isFinite(serverMs))raceClockAnchor={serverMs,localMs:(sent+received)/2};
   receiveRacing(data.game);
  }catch{
   if(epoch===raceEpoch)get('raceError').textContent='초성레이싱을 불러오지 못했습니다. 잠시 후 다시 연결합니다.';
@@ -1601,14 +1609,14 @@ function showRaceFireworks(){
    const distance=i%2?65:43;
    spark.style.setProperty('--spark-left',left);spark.style.setProperty('--spark-color',colors[(i+burst)%colors.length]);
    spark.style.setProperty('--spark-x',Math.cos(angle)*distance+'px');spark.style.setProperty('--spark-y',Math.sin(angle)*distance+'px');
-   spark.style.animationDelay=(burst*1200+i%3*25)+'ms';host.append(spark);
+   spark.style.animationDelay=(i%3*25)+'ms';host.append(spark);
   }
  }
 }
 let raceCelebrationId=null;
 function renderRaceClock(){
- const round=raceState?.round,running=raceIsRunning();
- const remaining=running?Math.max(0,Math.ceil((Date.parse(round.deadline)-Date.now())/1000)):0;
+ const round=raceState?.round,now=raceNow(),running=raceIsRunning(now);
+ const remaining=running?Math.max(0,Math.ceil((Date.parse(round.deadline)-now)/1000)):0;
  get('raceClock').textContent=round?remaining+'초':'—';
  const participants=round?.players??raceState?.players??[],answers=round?.answers??[];
  const joined=raceState?.players.some(player=>player.id===user?.id),host=raceCanHost();
@@ -1717,9 +1725,8 @@ get('raceChatForm').onsubmit=async e=>{
  e.preventDefault();const input=get('raceChatMessage'),text=input.value.trim();
  if(text&&await raceAction('chat',{text})){input.value='';input.focus();}
 };
-setInterval(()=>{
- if(activePage==='racing'&&user){renderRaceClock();void refreshRacing();}
-},1000);
+setInterval(()=>{if(activePage==='racing'&&user)renderRaceClock();},100);
+setInterval(()=>{if(activePage==='racing'&&user)void refreshRacing();},1000);
 
 void init();
 </script>
