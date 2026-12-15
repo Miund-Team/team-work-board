@@ -1104,7 +1104,9 @@ function studioMyOwner(){
  return choices('owner').includes(nickname)?nickname:'';
 }
 const studioClosed=new Set(['완료','확정']);
-const studioActive=new Set(['진행 중','검토 중']);
+function isStudioOpen(task){
+ return !studioClosed.has(String(task.status??'').trim());
+}
 function studioJumpToList(){
  const title=get('studioListTitle');
  title.focus({preventScroll:true});
@@ -1134,7 +1136,7 @@ function studioProjectCard(name,projectTasks,today){
   if(!owners.has(task.owner))owners.set(task.owner,[]);
   owners.get(task.owner).push(task);
  }
- const closed=[...studioClosed].reduce((sum,status)=>sum+(counts.get(status)??0),0);
+ const closed=projectTasks.filter(task=>!isStudioOpen(task)).length;
  const percent=total?Math.round(closed/total*100):0;
  const heading=el('header','','studio-heading');
  const actions=el('div','','actions');
@@ -1154,22 +1156,22 @@ function studioProjectCard(name,projectTasks,today){
  card.append(metricGrid);
  const summaries=[...owners].map(([owner,work])=>{
   const card=el('article','','studio-owner');
-  const active=work.filter(task=>studioActive.has(task.status));
+  const openWork=work.filter(isStudioOpen);
   card.append(button(owner,()=>openStudioProject(name,owner),'text-button'));
-  card.append(el('p','진행·검토 '+active.length+'건 · 전체 '+work.length+'건'));
-  if(active.length){
+  card.append(el('p','미완료 '+openWork.length+'건 · 전체 '+work.length+'건'));
+  if(openWork.length){
    const list=el('ul');
-   for(const task of active.slice(0,2))list.append(el('li',taskLabel(task)+' · '+task.status));
-   if(active.length>2)list.append(el('li','외 '+(active.length-2)+'건'));
+   for(const task of openWork.slice(0,2))list.append(el('li',taskLabel(task)+' · '+task.status));
+   if(openWork.length>2)list.append(el('li','외 '+(openWork.length-2)+'건'));
    card.append(list);
-  }else card.append(el('p','현재 진행·검토 중인 업무 없음'));
+  }else card.append(el('p','미완료 업무 없음'));
   return card;
  });
  const team=el('details','','studio-team'),teamGrid=el('div','','studio-owners');
  team.open=true;
  teamGrid.replaceChildren(...(summaries.length?summaries:[el('p','등록된 담당 업무가 없습니다.')]));
  team.append(el('summary','담당자별 현재 업무'),teamGrid);card.append(team);
- const upcoming=projectTasks.filter(task=>task.due>=today&&!studioClosed.has(task.status))
+ const upcoming=projectTasks.filter(task=>task.due>=today&&isStudioOpen(task))
   .sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
  const list=el('ul');
  for(const task of upcoming)list.append(el('li',task.due+' · '+taskLabel(task)+' · '+task.owner));
