@@ -313,6 +313,8 @@ button,input,select,textarea{font-family:inherit}
 .studio-team-name{color:#52695d;font-size:13px;font-weight:650;margin-bottom:4px}
 .leave-order-controls{display:inline-flex;gap:5px;white-space:nowrap}
 .leave-order-controls .btn{padding:4px 8px}
+.leave-work-status{display:inline-block;margin:2px;padding:3px 8px;border-radius:20px;background:#ffead4;color:#864314;font-size:13px;font-weight:700;white-space:nowrap}
+.leave-work-status[data-working="true"]{background:#e0f2e5;color:#25603d}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -357,7 +359,7 @@ button,input,select,textarea{font-family:inherit}
 <main id="leaveView" hidden>
 <header class="top"><h1>연차계획</h1></header>
 <div class="leave-tools"><div><label for="leaveYear">연도</label><select class="field" id="leaveYear"></select></div><button class="btn" id="allowanceOpen" type="button">보유 연차 설정</button><button class="btn primary" id="leaveAdd" type="button">연차·반차 등록</button></div>
-<section class="leave-section"><h2>연차 현황</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">보유 연차</th><th scope="col">사용 연차</th><th scope="col">잔여 연차</th><th scope="col" id="leaveOrderHeading" hidden>표시 순서</th></tr></thead><tbody id="leaveTotals"></tbody></table></div></section>
+<section class="leave-section"><h2>연차 현황</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">보유 연차</th><th scope="col">사용 연차</th><th scope="col">잔여 연차</th><th scope="col">오늘 근무 상태</th><th scope="col" id="leaveOrderHeading" hidden>표시 순서</th></tr></thead><tbody id="leaveTotals"></tbody></table></div></section>
 <section class="leave-section"><h2>연차·반차 내역</h2>
 <div class="leave-search"><div><label for="leaveSearch">내역 검색</label><input class="field" id="leaveSearch" type="search" placeholder="담당자, 날짜, 휴가 구분, 제출 상태"></div><button class="btn" id="leaveSearchReset" type="button">초기화</button></div>
 <div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">시작일</th><th scope="col">종료일</th><th scope="col">구분</th><th scope="col">일수</th><th scope="col">휴가원</th><th scope="col">편집</th></tr></thead><tbody id="leaveEntries"></tbody></table></div></section>
@@ -1727,6 +1729,25 @@ async function moveLeavePerson(person,step){
   ??controls.find(button=>button.dataset.leavePerson===person&&!button.disabled);
  next?.focus();
 }
+function leaveOnDate(entries,today){
+ const byPerson=new Map();
+ for(const record of entries){
+  if(record.status==='취소'||!(record.start<=today&&record.end>=today))continue;
+  if(!byPerson.has(record.person))byPerson.set(record.person,new Set());
+  byPerson.get(record.person).add(record.type);
+ }
+ return byPerson;
+}
+function leaveWorkStatusCell(types){
+ const cell=el('td');
+ const labels=types?.has('연차')?['연차']:['오전반차','오후반차'].filter(type=>types?.has(type));
+ for(const label of labels.length?labels:['근무중']){
+  const badge=el('span',label,'leave-work-status');
+  badge.dataset.working=String(label==='근무중');
+  cell.append(badge);
+ }
+ return cell;
+}
 function renderLeave(){
  const year=leaveYear();
  const records=leaveData.entries.filter(row=>Number(row.start.slice(0,4))===year).sort((a,b)=>b.start.localeCompare(a.start));
@@ -1738,6 +1759,8 @@ function renderLeave(){
  });
  get('leaveSearchReset').disabled=!query;
  const allowances=leavePeople();
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+ const todayLeave=leaveOnDate(leaveData.entries,today);
  const canReorder=role==='admin';
  get('allowanceOpen').hidden=!canReorder;
  get('leaveOrderHeading').hidden=!canReorder;
@@ -1745,6 +1768,7 @@ function renderLeave(){
  get('leaveTotals').replaceChildren(...allowances.map((row,index)=>{
   const used=records.filter(item=>item.person===row.person&&item.status!=='취소').reduce((sum,item)=>sum+item.days,0);
   const result=leaveRow([row.person,row.days,used,row.days-used]);
+  result.append(leaveWorkStatusCell(todayLeave.get(row.person)));
   if(canReorder){
    const cell=el('td'),controls=el('div','','leave-order-controls');
    for(const [step,label] of [[-1,'위로'],[1,'아래로']]){
@@ -1764,7 +1788,7 @@ function renderLeave(){
   if(record.status==='취소')row.className='leave-cancelled';
   action.append(button('편집',()=>editLeave(record)));row.append(action);return row;
  }));
- for(const [id,colspan] of [['leaveTotals',canReorder?5:4],['leaveEntries',7]]){
+ for(const [id,colspan] of [['leaveTotals',canReorder?6:5],['leaveEntries',7]]){
   const target=get(id);
   if(!target.children.length){
    const row=leaveRow([id==='leaveEntries'&&query?'검색 조건에 맞는 내역이 없습니다.':'등록된 내용이 없습니다.']);
