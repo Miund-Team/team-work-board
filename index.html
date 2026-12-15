@@ -916,10 +916,14 @@ function menuItems(){
  arranged.splice(gameIndex,0,childcare,tools);
  return arranged;
 }
+function hasBoardAlert(page){
+ if(page==='leave')return (boardAlerts.leavePendingTeams??[]).includes(teamId);
+ return page==='suggestions'&&boardAlerts.suggestions===true;
+}
 function canAcknowledgeBoardAlert(page){
- if(role!=='admin'||!boardAlerts[page])return false;
+ if(role!=='admin'||!hasBoardAlert(page))return false;
  if(page==='suggestions')return teamId===1;
- return page==='leave'&&(teamId===1||teamId===2)&&!(boardAlerts.leaveSeenTeams??[]).includes(teamId);
+ return page==='leave'&&(teamId===1||teamId===2);
 }
 async function acknowledgeBoardAlert(page){
  if(!user||saving||!canAcknowledgeBoardAlert(page))return;
@@ -1002,7 +1006,7 @@ function drawProjects(){
    showPage('projects');
   },active?'project current-project':'project');
   item.title=entry.label;
-  const hasNew=(entry.page==='leave'||entry.page==='suggestions')&&boardAlerts[entry.page];
+  const hasNew=hasBoardAlert(entry.page);
   if(entry.icon||hasNew)item.replaceChildren(el('span',entry.label,'project-menu-label'));
   if(entry.icon){
    item.classList.add('has-icon');
