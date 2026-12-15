@@ -723,7 +723,10 @@ async function save(chatChange=null){
   if(user?.id!==accountId)return;
   if(error)throw error;
   if(chatChange)await refresh(true);
-  else {revision=data.revision;sharedRevision=data.sharedRevision;}
+  else {
+   revision=data.revision;sharedRevision=data.sharedRevision;
+   if(data.boardAlerts){boardAlerts=data.boardAlerts;drawProjects();}
+  }
   feedback.textContent='';
  }catch(error){
   if(user?.id!==accountId)return;
@@ -913,6 +916,34 @@ function menuItems(){
  arranged.splice(gameIndex,0,childcare,tools);
  return arranged;
 }
+function canAcknowledgeBoardAlert(page){
+ if(role!=='admin'||!boardAlerts[page])return false;
+ if(page==='suggestions')return teamId===1;
+ return page==='leave'&&(teamId===1||teamId===2)&&!(boardAlerts.leaveSeenTeams??[]).includes(teamId);
+}
+async function acknowledgeBoardAlert(page){
+ if(!user||saving||!canAcknowledgeBoardAlert(page))return;
+ const accountId=user.id;
+ saving=true;get('app').inert=true;
+ try{
+  for(let attempt=0;attempt<2;attempt++){
+   const {data,error}=await client.rpc('acknowledge_work_board_alert',{alert_key:page,expected_shared_revision:sharedRevision});
+   if(user?.id!==accountId)return;
+   if(error||!data)throw error??new Error('Alert unavailable');
+   if(data.stale){
+    await refresh(true);
+    if(activePage!==page||!canAcknowledgeBoardAlert(page))return;
+    continue;
+   }
+   sharedRevision=data.sharedRevision;boardAlerts=data.boardAlerts;drawProjects();return;
+  }
+ }catch(error){
+  if(user?.id===accountId&&activePage===page)get(page==='leave'?'leaveFeedback':'suggestionsFeedback').textContent='새 알림 확인을 저장하지 못했습니다. 메뉴를 다시 열어 주세요.';
+ }finally{
+  saving=false;get('app').inert=false;
+  if(pending)void refresh();
+ }
+}
 function showPage(page){
  if(page==='studioAll'&&role!=='admin')page='studio';
  activePage=page;
@@ -930,10 +961,8 @@ function showPage(page){
  if(page==='suggestions')renderSuggestions();
  if(page==='resources')renderResources();
  if(page==='racing'){renderRacing();void refreshRacing();}
- if(role==='admin'&&!saving&&(page==='leave'||page==='suggestions')&&boardAlerts[page]){
-  boardAlerts={...boardAlerts,[page]:false};void save();
- }
  drawProjects();
+ void acknowledgeBoardAlert(page);
 }
 function menuGraphic(paths){
  const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');
@@ -1086,8 +1115,7 @@ function deleteSuggestion(id){
  suggestions=suggestions.filter(item=>item.id!==id);suggestionCommentDrafts.delete(id);void markSuggestionsChanged();
 }
 function markSuggestionsChanged(){
- boardAlerts={...boardAlerts,suggestions:true};
- renderSuggestions();drawProjects();return save();
+ renderSuggestions();return save();
 }
 get('suggestionAdd').onclick=()=>editSuggestion();
 get('suggestionCancel').onclick=()=>get('suggestionDialog').close();
@@ -1846,7 +1874,7 @@ let leaveEditId=null;
 const leaveYear=()=>Number(get('leaveYear').value);
 const leavePeople=()=>leaveData.allowances.filter(row=>row.year===leaveYear());
 function saveLeave(){
- boardAlerts={...boardAlerts,leave:true};drawProjects();void save();
+ void save();
 }
 function leaveRow(values){
  const row=el('tr');
