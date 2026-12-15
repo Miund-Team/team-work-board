@@ -307,6 +307,10 @@ button,input,select,textarea{font-family:inherit}
 .tasks tbody tr[data-completed="true"]{background:#e5e8e7;opacity:.78}
 .tasks tbody tr[data-completed="true"]:not([data-active="true"]):nth-child(even){background:#e5e8e7}
 .tasks tbody tr[data-completed="true"][data-active="true"]{box-shadow:inset 3px 0 #697970}
+.studio-team-group+.studio-team-group{margin-top:24px;padding-top:18px;border-top:1px solid #c4d3c8}
+.studio-team-group>h2{color:#294d3e;margin-bottom:10px}
+
+.studio-team-name{color:#52695d;font-size:13px;font-weight:650;margin-bottom:4px}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -344,7 +348,7 @@ button,input,select,textarea{font-family:inherit}
 <p class="feedback" id="feedback" role="status"></p>
 </main>
 <main id="studioView" aria-labelledby="studioHeading" hidden>
-<header class="top"><div><h1 id="studioHeading">전체 프로젝트 현황</h1></div><button id="studioAddProject" class="btn primary" type="button" hidden>프로젝트 등록</button></header>
+<header class="top"><div><p id="studioTeamName" class="studio-team-name"></p><h1 id="studioHeading">팀 프로젝트 현황</h1></div><div class="actions"><button id="studioRefreshAll" class="btn" type="button" hidden>새로고침</button><button id="studioAddProject" class="btn primary" type="button" hidden>프로젝트 등록</button></div></header>
 <p id="studioFeedback" class="feedback" role="status"></p>
 <div id="studioProjects"></div>
 </main>
@@ -494,7 +498,7 @@ if(chatWindowTask)document.body.classList.add('chat-window');
 const drafts=new Map();
 let project='',selected=null,editing=null,settingsAction=null;
 let tasks=[],catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
-let user=null,role=null,revision=-1,channel=null,saving=false,refreshing=false,pending=false;
+let user=null,role=null,teamId=null,teamName='',overviewRequest=0,revision=-1,channel=null,saving=false,refreshing=false,pending=false;
 let readCounts={};
 let statusColors={};
 let projectNotices={},projectMemos={};
@@ -540,6 +544,7 @@ function applyBoard(data){
  }else if(selected&&!tasks.some(task=>task.id===selected))selected=null;
  updateOptions();drawProjects();openTask(selected,!document.hidden);
  if(activePage==='studio')renderStudio();
+ else if(activePage==='studioAll')void renderAllTeams();
  if(activePage==='suggestions')renderSuggestions();
  setLeaveYears();
  if(activePage==='resources')renderResources();
@@ -559,7 +564,7 @@ async function refresh(force=false){
  refreshing=true;
  const accountId=user.id;
  try{
-  const {data,error}=await client.from('work_board_state').select('revision,board').eq('id',1).single();
+  const {data,error}=await client.from('work_board_team_state').select('revision,board').eq('team_id',teamId).single();
   if(user?.id!==accountId)return;
   if(error)throw error;
   if(!force&&editingBoard()){pending=true;return;}
@@ -578,8 +583,8 @@ async function save(chatChange=null){
  saving=true;get('app').inert=true;feedback.textContent='공용 보드에 저장 중…';
  try{
   const {data,error}=chatChange
-   ?await client.rpc('mutate_work_board_chat',{expected_revision:revision,...chatChange})
-   :await client.rpc('save_work_board',{expected_revision:revision,new_board:snapshot});
+   ?await client.rpc('mutate_team_work_board_chat',{expected_revision:revision,...chatChange})
+   :await client.rpc('save_team_work_board',{expected_revision:revision,new_board:snapshot});
   if(user?.id!==accountId)return;
   if(error)throw error;
   if(chatChange)applyBoard(data);else revision=data;
@@ -599,11 +604,11 @@ async function save(chatChange=null){
 }
 function clearSession(){
  if(channel){void client.removeChannel(channel);channel=null;}
- user=null;role=null;revision=-1;project='';selected=null;readCounts={};drafts.clear();
+ user=null;role=null;teamId=null;teamName='';overviewRequest++;revision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
- get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;resetRacing();
+ get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;resetRacing();
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog'])if(get(id).open)get(id).close();
 }
@@ -611,17 +616,20 @@ async function enterBoard(session){
  if(!session)return;
  if(user?.id===session.user.id&&!get('app').hidden)return;
  clearSession();user=session.user;
- const {data,error}=await client.from('work_board_members').select('role').eq('user_id',user.id).maybeSingle();
+ const {data,error}=await client.from('work_board_members').select('role,team_id').eq('user_id',user.id).maybeSingle();
  if(error||!data)throw new Error('등록된 팀원만 접속할 수 있습니다. 관리자에게 팀원 등록을 요청하세요.');
- role=data.role;
+ role=data.role;teamId=data.team_id;
+ const {data:team,error:teamError}=await client.from('work_board_teams').select('name').eq('id',teamId).single();
+ if(teamError||!team)throw new Error('소속 팀을 불러오지 못했습니다. 팀 등록을 확인해 주세요.');
+ teamName=team.name;
  try{readCounts=JSON.parse(localStorage.getItem('work-board-reads:'+user.id))??{};}catch{}
  await refresh(true);
  updateAccountLabel();
  get('settingsOpen').hidden=role!=='admin';get('loginPanel').hidden=true;get('app').hidden=false;
  if(revision<0){clearSession();throw new Error('업무 보드를 불러오지 못했습니다. Supabase 설정을 확인해 주세요.');}
- if(!chatWindowTask)showPage('studio');
- channel=client.channel('shared-work-board')
-  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'work_board_state',filter:'id=eq.1'},()=>void refresh())
+ if(!chatWindowTask)showPage(role==='admin'?'studioAll':'studio');
+ channel=client.channel('work-board-team-'+teamId)
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'work_board_team_state',filter:'team_id=eq.'+teamId},()=>void refresh())
   .subscribe();
 }
 get('loginForm').onsubmit=async e=>{
@@ -752,10 +760,12 @@ function menuItems(){
  return arranged;
 }
 function showPage(page){
+ if(page==='studioAll'&&role!=='admin')page='studio';
  activePage=page;
  get('boardView').hidden=page!=='projects';
- get('studioView').hidden=page!=='studio';
- if(page==='studio'){get('studioAddProject').hidden=role!=='admin';renderStudio();}
+ get('studioView').hidden=page!=='studio'&&page!=='studioAll';
+ if(page==='studio'){overviewRequest++;get('studioFeedback').textContent='';renderStudio();}
+ if(page==='studioAll')void renderAllTeams();
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
@@ -784,8 +794,18 @@ function menuGraphic(paths){
 function drawProjects(){
  projectFit(get('heading')).textContent=project||'등록된 프로젝트 없음';
  get('add').disabled=!project;
- const studioMenu={label:'전체 프로젝트 현황',page:'studio',icon:['M4 5h16v14H4z','M8 10v5m4-7v7m4-4v4']};
- get('projects').replaceChildren(...[studioMenu,...menuItems()].map(entry=>{
+ const entries=[];
+ if(role==='admin')entries.push({label:'전체 프로젝트 현황',page:'studioAll',icon:['M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z']});
+ entries.push({label:'팀 프로젝트 현황',page:'studio',icon:['M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M20 21v-2a4 4 0 0 0-3-3.9 M17 3.2a4 4 0 0 1 0 7.6']});
+ const group=page=>page==='projects'?'projects':page==='racing'?'racing':'shared';
+ let previous='overview';
+ for(const entry of menuItems()){
+  if(entry.page==='divider'){if(entries.at(-1)?.page!=='divider')entries.push(entry);continue;}
+  const next=group(entry.page);
+  if(previous!==next&&entries.at(-1)?.page!=='divider')entries.push({page:'divider'});
+  entries.push(entry);previous=next;
+ }
+ get('projects').replaceChildren(...entries.map(entry=>{
   if(entry.page==='divider'){
    const divider=el('div','','menu-divider');
    divider.setAttribute('aria-hidden','true');return divider;
@@ -1141,7 +1161,7 @@ function openStudioProject(name,owner){
  showPage('projects');
  studioScope(owner);
 }
-function studioProjectCard(name,projectTasks,today){
+function studioProjectCard(name,projectTasks,today,statuses,canOpen){
  const card=el('article','','studio-progress');
  const total=projectTasks.length;
  const counts=new Map();
@@ -1155,15 +1175,17 @@ function studioProjectCard(name,projectTasks,today){
  const percent=total?Math.round(closed/total*100):0;
  const heading=el('header','','studio-heading');
  const actions=el('div','','actions');
- actions.append(el('span',total?'완료·확정 '+closed+'/'+total+'건 · '+percent+'%':'등록된 업무 없음','studio-ratio'),
-  button('업무 보드 열기',()=>openStudioProject(name,''),'btn'));
- actions.lastChild.setAttribute('aria-label',name+' 업무 보드 열기');
+ actions.append(el('span',total?'완료·확정 '+closed+'/'+total+'건 · '+percent+'%':'등록된 업무 없음','studio-ratio'));
+ if(canOpen){
+  const open=button('업무 보드 열기',()=>openStudioProject(name,''),'btn');
+  open.setAttribute('aria-label',name+' 업무 보드 열기');actions.append(open);
+ }
  heading.append(el('h2',name,'studio-project-title'),actions);
  const track=el('div','','studio-track'),fill=el('div','','studio-fill');
  track.setAttribute('aria-hidden','true');fill.style.width=percent+'%';track.append(fill);
  card.append(heading,track);
  const metricGrid=el('div','','studio-metrics');
- const metrics=[['전체',total],...choices('status').map(status=>[status,counts.get(status)??0])];
+ const metrics=[['전체',total],...statuses.map(status=>[status,counts.get(status)??0])];
  metricGrid.replaceChildren(...metrics.map(([label,count])=>{
   const item=el('div',label,'studio-metric');
   item.append(el('strong',String(count)));return item;
@@ -1172,7 +1194,7 @@ function studioProjectCard(name,projectTasks,today){
  const summaries=[...owners].map(([owner,work])=>{
   const card=el('article','','studio-owner');
   const openWork=work.filter(isStudioOpen);
-  card.append(button(owner,()=>openStudioProject(name,owner),'text-button'));
+  card.append(canOpen?button(owner,()=>openStudioProject(name,owner),'text-button'):el('strong',owner));
   card.append(el('p','미완료 '+openWork.length+'건 · 전체 '+work.length+'건'));
   if(openWork.length){
    const list=el('ul');
@@ -1196,12 +1218,44 @@ function studioProjectCard(name,projectTasks,today){
  deadlines.append(el('summary','다가오는 마감'),deadlineList);card.append(deadlines);
  return card;
 }
-function renderStudio(){
+function renderStudioGroups(groups,all){
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
- const projects=choices('project');
- const cards=projects.map(name=>studioProjectCard(name,tasks.filter(task=>task.project===name),today));
- get('studioProjects').replaceChildren(...(cards.length?cards:[el('p','등록된 프로젝트가 없습니다.','muted')]));
+ const sections=groups.map(group=>{
+  const section=el('section','','studio-team-group');
+  if(all)section.append(el('h2',group.teamName));
+  const cards=group.projects.map(name=>studioProjectCard(name,group.tasks.filter(task=>task.project===name),today,group.statuses,group.teamId===teamId));
+  section.append(...(cards.length?cards:[el('p','등록된 프로젝트가 없습니다.','muted')]));
+  return section;
+ });
+ get('studioProjects').replaceChildren(...sections);
 }
+function renderStudio(){
+ get('studioHeading').textContent='팀 프로젝트 현황';
+ get('studioTeamName').textContent=teamName;
+ get('studioAddProject').hidden=role!=='admin';
+ get('studioRefreshAll').hidden=true;
+ renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks}],false);
+}
+async function renderAllTeams(){
+ if(role!=='admin'||activePage!=='studioAll')return;
+ const request=++overviewRequest;
+ get('studioHeading').textContent='전체 프로젝트 현황';
+ get('studioTeamName').textContent='';
+ get('studioAddProject').hidden=true;
+ get('studioRefreshAll').hidden=false;
+ get('studioProjects').replaceChildren();
+ const feedback=get('studioFeedback');
+ feedback.textContent='프로젝트 현황 불러오는 중…';
+ try{
+  const {data,error}=await client.rpc('read_team_project_overview');
+  if(request!==overviewRequest||role!=='admin'||activePage!=='studioAll')return;
+  if(error||!Array.isArray(data))throw error??new Error('Invalid overview');
+  renderStudioGroups(data,true);feedback.textContent='';
+ }catch(error){
+  if(request===overviewRequest&&role==='admin'&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
+ }
+}
+get('studioRefreshAll').onclick=()=>void renderAllTeams();
 function updateStudioScope(){
  const owner=get('ownerFilter').value;
  get('studioAll').setAttribute('aria-pressed',String(!owner));
@@ -1783,7 +1837,7 @@ async function refreshRacing(){
  raceLoading=true;
  try{
   const sent=performance.now();
-  const {data,error}=await client.rpc('read_work_board_racing_clock');
+  const {data,error}=await client.rpc('read_team_work_board_racing_clock');
   const received=performance.now();
   if(epoch!==raceEpoch)return;
   if(error)throw error;
@@ -1799,7 +1853,7 @@ async function raceAction(action,details={}){
  const epoch=++raceEpoch;
  raceLoading=false;raceBusy=true;get('raceError').textContent='';
  try{
-  const {data,error}=await client.rpc('play_work_board_racing',{action,details});
+  const {data,error}=await client.rpc('play_team_work_board_racing',{action,details});
   if(epoch!==raceEpoch)return false;
   if(error)throw error;
   receiveRacing(data);return true;
