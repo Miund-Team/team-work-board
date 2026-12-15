@@ -436,7 +436,7 @@ button,input,select,textarea{font-family:inherit}
 <label for="description">업무 내용 *</label><textarea id="description" class="field" rows="4" required maxlength="6000" placeholder="요청 사항, 확인이 필요한 부분, 도면 링크를 적어 주세요."></textarea>
 <div class="form-grid task-schedule-fields"><div><label for="due">기한</label><input id="due" class="field" type="date"></div><div><label for="priority">우선순위</label><select id="priority" class="field" required><option value="">없음</option><option value="high">높음 (빨강)</option><option value="normal" selected>보통 (노랑)</option><option value="low">낮음 (초록)</option></select></div><div><label for="status">진행상태</label><select id="status" class="field"></select></div></div>
 <p class="feedback" id="formError" role="status"></p>
-<div class="actions"><button class="btn" id="cancel" type="button">취소</button><button class="btn primary">저장하고 채팅 열기</button></div>
+<div class="actions"><button class="btn" id="cancel" type="button">취소</button><button class="btn primary">저장하기</button></div>
 </form></dialog>
 <dialog id="settings" aria-labelledby="settingsHeading">
 <h2 id="settingsHeading">프로젝트 설정</h2>
@@ -1495,7 +1495,7 @@ get('taskForm').onsubmit=e=>{
  const t=existing??{id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),messages:[]};
  Object.assign(t,values);if(!existing)tasks.unshift(t);
  for(const key of Object.keys(settingsKinds))if(!choices(key).includes(t[key]))choices(key).push(t[key]);
- save();get('dialog').close();updateOptions();resetFilters();drawProjects();openTask(t.id);get('chatInput')?.focus();
+ save();get('dialog').close();updateOptions();resetFilters();drawProjects();openTask(selected,false);
 };
 function closeSettingsEditor(){
  settingsAction=null;get('settingsEditor').hidden=true;get('settingsError').textContent='';
