@@ -380,6 +380,18 @@ button,input,select,textarea{font-family:inherit}
 .team-chat-meta .chat-compact-actions{margin-block-start:0;margin-inline-start:auto}
 
 .team-chat-older{margin-bottom:9px}
+#serverIndexView .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#serverIndexView .top h1{text-align:left}
+.server-index-filters{margin-top:10px}
+.server-index-filters>div:not(.search){flex:0 1 160px}
+.server-index-table{width:100%;min-width:470px;border-collapse:collapse;text-align:left}
+.server-index-table th,.server-index-table td{padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.server-index-table th{background:#edf3ee;white-space:nowrap}
+.server-index-table tbody tr:nth-child(even){background:#f7faf7}
+.server-index-table tbody tr:last-child td{border-bottom:0}
+.server-index-table td:not(:nth-child(3)){white-space:nowrap}
+.server-index-table td:nth-child(3){width:100%;overflow-wrap:anywhere}
+.server-index-more{margin-top:10px}
 </style>
 <aside class="chat-toast" id="chatToast" aria-label="새 채팅 알림" hidden>
 <div role="status" aria-live="polite"><strong>새 업무 채팅</strong><p id="chatToastSummary"></p></div>
@@ -449,6 +461,17 @@ button,input,select,textarea{font-family:inherit}
 <header class="top"><h1>건의사항</h1><div class="actions"><button class="btn primary" id="suggestionAdd" type="button">건의사항 작성</button></div></header>
 <section class="suggestions-list" id="suggestionsList" aria-label="건의사항 목록"></section>
 <p class="feedback" id="suggestionsFeedback" role="status"></p>
+</main>
+<main id="serverIndexView" aria-labelledby="serverIndexHeading" hidden>
+<header class="top"><div><h1 id="serverIndexHeading">SD4.INDEX</h1></div></header>
+<section class="filters server-index-filters" aria-label="SD4.INDEX 검색">
+<div class="search"><label for="serverIndexQuery">프로젝트 검색</label><input class="field" id="serverIndexQuery" type="search" placeholder="프로젝트명, 연도, 번호 · 예: 2023 KT A-01"></div>
+<div><label for="serverIndexYear">연도</label><select class="field" id="serverIndexYear"></select></div>
+<button class="btn" type="button" id="serverIndexReset">초기화</button>
+</section>
+<p id="serverIndexCount" class="muted summary" role="status"></p>
+<div class="table-wrap"><table class="server-index-table"><thead><tr><th scope="col">연도</th><th scope="col">번호</th><th scope="col">프로젝트명</th></tr></thead><tbody id="serverIndexRows"></tbody></table></div>
+<button id="serverIndexMore" class="btn server-index-more" type="button" hidden>더 보기</button>
 </main>
 <main id="resourcesView" hidden>
 <header class="top"><h1>자료공유</h1><div class="actions"><button class="btn primary" id="resourceAdd" type="button">자료 등록</button></div></header>
@@ -680,6 +703,7 @@ const boardPages=[
  {key:'teamChat',label:'팀 채팅방',icon:['M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 3v-3H3V7a2 2 0 0 1 2-2z','M7 9h10m-10 4h7']},
  {key:'leave',label:'연차계획',icon:['M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2']},
  {key:'suggestions',label:'건의사항',icon:['M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z','M8 9h8m-8 4h5']},
+ {key:'serverIndex',label:'SD4.INDEX',icon:['M3 6h7l2 2h9v11H3z','M8 12h8m-8 3h5']},
  {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']},
  {key:'childcare',label:'보육실 면적 계산',icon:['M4 4h16v16H4z M4 11h16 M11 4v7 M11 15v5']},
  {key:'tools',label:'계산기 & 단위변환',icon:['M6 3h12v18H6z M9 7h6 M9 11h1m4 0h1m-6 3h1m4 0h1m-6 3h1m4 0h1']},
@@ -784,6 +808,7 @@ async function save(chatChange=null){
  }
 }
 function clearSession(){
+ resetServerIndexSession();
  resetTeamChatSession();
  if(channel){void client.removeChannel(channel);channel=null;}
  chatNoticeSnapshot=null;dismissScreenChatNotice();
@@ -791,7 +816,7 @@ function clearSession(){
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
- get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('racingView').hidden=true;get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
+ get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','teamChatEditDialog'])if(get(id).open)get(id).close();
 }
@@ -959,8 +984,10 @@ function menuItems(){
  const [tools]=arranged.splice(toolsIndex,1);
  const childcareIndex=arranged.findIndex(item=>item.page==='childcare');
  const [childcare]=arranged.splice(childcareIndex,1);
+ const serverIndexPosition=arranged.findIndex(item=>item.page==='serverIndex');
+ const [serverIndex]=arranged.splice(serverIndexPosition,1);
  const gameIndex=arranged.findIndex(item=>item.page==='racing');
- arranged.splice(gameIndex,0,childcare,tools);
+ arranged.splice(gameIndex,0,childcare,tools,serverIndex);
  return arranged;
 }
 function hasBoardAlert(page){
@@ -1007,6 +1034,8 @@ function showPage(page){
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
+ get('serverIndexView').hidden=page!=='serverIndex';
+ if(page==='serverIndex')void loadServerIndex();
  get('racingView').hidden=page!=='racing';
  get('toolsView').hidden=page!=='tools';
  get('childcareView').hidden=page!=='childcare';
@@ -1035,7 +1064,7 @@ function drawProjects(){
  const entries=[];
  if(role==='admin')entries.push({label:'전체 프로젝트 현황',page:'studioAll',icon:['M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z']});
  entries.push({label:'팀 프로젝트 현황',page:'studio',icon:['M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M20 21v-2a4 4 0 0 0-3-3.9 M17 3.2a4 4 0 0 1 0 7.6']});
- const group=page=>page==='projects'?'projects':page==='racing'?'racing':(['tools','childcare'].includes(page))?'tools':'shared';
+ const group=page=>page==='projects'?'projects':page==='racing'?'racing':(['tools','childcare','serverIndex'].includes(page))?'tools':'shared';
  let previous='overview';
  for(const entry of menuItems()){
   if(entry.page==='divider'){if(entries.at(-1)?.page!=='divider')entries.push(entry);continue;}
@@ -2714,6 +2743,70 @@ get('teamChatForm').onsubmit=async event=>{
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user&&!chatWindowTask)void refreshTeamChat();});
 setInterval(()=>{if(!document.hidden&&user&&!chatWindowTask)void refreshTeamChat();},30000);
+
+const serverIndexPageSize=40;
+let serverIndexLimit=serverIndexPageSize;
+let serverIndexOrder=null,serverIndexLoading=false,serverIndexVersion=0;
+function resetServerIndexSession(){
+ serverIndexVersion++;serverIndexOrder=null;serverIndexLoading=false;serverIndexLimit=serverIndexPageSize;
+ get('serverIndexQuery').value='';
+ get('serverIndexYear').replaceChildren(option('','전체 연도'));
+ get('serverIndexRows').replaceChildren();get('serverIndexCount').textContent='';get('serverIndexMore').hidden=true;
+}
+async function loadServerIndex(){
+ if(serverIndexOrder){renderServerIndex();return;}
+ if(!user||serverIndexLoading)return;
+ const version=serverIndexVersion;
+ serverIndexLoading=true;get('serverIndexCount').textContent='프로젝트 목록 불러오는 중…';
+ try{
+  const {data,error}=await client.rpc('read_sd4_project_index');
+  if(version!==serverIndexVersion)return;
+  if(error||!Array.isArray(data))throw error??new Error('Index unavailable');
+  serverIndexOrder=data;
+  const years=[...new Set(data.map(row=>row[0]))].sort((a,b)=>b-a);
+  get('serverIndexYear').replaceChildren(option('','전체 연도'),...years.map(year=>option(String(year),year+'년')));
+  renderServerIndex();
+ }catch(error){
+  if(version===serverIndexVersion)get('serverIndexCount').textContent='프로젝트 목록을 불러오지 못했습니다. 메뉴를 다시 열어 주세요.';
+ }finally{if(version===serverIndexVersion)serverIndexLoading=false;}
+}
+function normalizeServerIndex(value){
+ return String(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+}
+function matchServerIndex(query,year){
+ const words=query.trim().split(/\s+/).map(normalizeServerIndex).filter(Boolean);
+ return serverIndexOrder.filter(([entryYear,code,name])=>{
+  if(year&&String(entryYear)!==year)return false;
+  const fields=[entryYear,code,name].map(normalizeServerIndex);
+  return words.every(word=>fields.some(field=>field.includes(word)));
+ });
+}
+function renderServerIndex(){
+ if(!serverIndexOrder)return;
+ const matches=matchServerIndex(get('serverIndexQuery').value,get('serverIndexYear').value);
+ const visible=matches.slice(0,serverIndexLimit);
+ get('serverIndexCount').textContent=matches.length?matches.length+'건 중 '+visible.length+'건 표시':'검색 결과 0건';
+ const body=get('serverIndexRows');
+ if(!visible.length){
+  const row=el('tr'),cell=el('td','검색 결과가 없습니다.','muted');
+  cell.colSpan=3;row.append(cell);body.replaceChildren(row);
+ }else{
+  body.replaceChildren(...visible.map(([year,code,name])=>{
+   const row=el('tr');
+   row.append(el('td',String(year)),el('td',code||'—'),el('td',name));
+   return row;
+  }));
+ }
+ get('serverIndexMore').hidden=visible.length>=matches.length;
+}
+function resetServerIndexLimit(){serverIndexLimit=serverIndexPageSize;renderServerIndex();}
+get('serverIndexQuery').oninput=resetServerIndexLimit;
+get('serverIndexYear').onchange=resetServerIndexLimit;
+get('serverIndexReset').onclick=()=>{
+ get('serverIndexQuery').value='';get('serverIndexYear').value='';resetServerIndexLimit();get('serverIndexQuery').focus();
+};
+get('serverIndexMore').onclick=()=>{serverIndexLimit+=serverIndexPageSize;renderServerIndex();};
+
 
 void init();
 </script>
