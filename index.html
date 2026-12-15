@@ -293,6 +293,20 @@ button,input,select,textarea{font-family:inherit}
 .studio-list-heading{margin:18px 0 9px}
 .chat-window .studio-progress,.chat-window .studio-list-heading{display:none}
 @media(max-width:690px){.studio-progress{padding:12px}.studio-list-heading{gap:8px}}
+.tasks{min-width:920px}
+.tasks .work-followup{width:128px}
+.due-with-priority{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.priority-dot{display:inline-block;flex:0 0 10px;width:10px;height:10px;border-radius:50%;border:1px solid}
+.priority-dot[data-priority="high"]{background:#f7b7b9;border-color:#cf777d}
+.priority-dot[data-priority="normal"]{background:#fae6a5;border-color:#bd9e48}
+.priority-dot[data-priority="low"]{background:#bde5c6;border-color:#72a982}
+.task-schedule-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:540px){.task-schedule-fields{grid-template-columns:1fr}}
+.completed-task-toggle{display:inline-flex;align-items:center;gap:6px;margin:0;padding:5px 3px;cursor:pointer;white-space:nowrap}
+.completed-task-toggle input{margin:0;accent-color:var(--accent)}
+.tasks tbody tr[data-completed="true"]{background:#e5e8e7;opacity:.78}
+.tasks tbody tr[data-completed="true"]:not([data-active="true"]):nth-child(even){background:#e5e8e7}
+.tasks tbody tr[data-completed="true"][data-active="true"]{box-shadow:inset 3px 0 #697970}
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
@@ -316,7 +330,7 @@ button,input,select,textarea{font-family:inherit}
 </section>
 <dl class="overview-card overview-unread"><dt>읽지 않은 메시지</dt><dd id="overviewUnread">0</dd></dl>
 </div>
-<section class="studio-list-heading" id="studioListHeading" aria-labelledby="studioListTitle"><h2 id="studioListTitle" tabindex="-1">업무 목록</h2><div class="actions"><button class="btn" id="studioAll" type="button" aria-pressed="true">전체 업무</button><button class="btn" id="studioMine" type="button" aria-pressed="false" aria-describedby="studioMineHint">내 업무</button></div><p class="muted" id="studioMineHint" hidden>내 업무를 보려면 닉네임을 담당자 이름과 동일하게 설정해 주세요.</p></section>
+<section class="studio-list-heading" id="studioListHeading" aria-labelledby="studioListTitle"><h2 id="studioListTitle" tabindex="-1">업무 목록</h2><div class="actions"><button class="btn" id="studioAll" type="button" aria-pressed="true">전체 업무</button><button class="btn" id="studioMine" type="button" aria-pressed="false" aria-describedby="studioMineHint">내 업무</button><label class="completed-task-toggle"><input id="showCompletedTasks" type="checkbox">완료 업무 표시</label></div><p class="muted" id="studioMineHint" hidden>내 업무를 보려면 닉네임을 담당자 이름과 동일하게 설정해 주세요.</p></section>
 <section class="filters" aria-label="업무 필터">
 <div class="search"><label for="search">업무 검색</label><input id="search" class="field" type="search" placeholder="업무 내용 검색"></div>
 <div><label for="stageFilter">설계 단계</label><select id="stageFilter" class="field"></select></div>
@@ -412,7 +426,7 @@ button,input,select,textarea{font-family:inherit}
 <div><label for="owner">담당자 *</label><input id="owner" class="field" list="ownerOptions" required maxlength="60"><datalist id="ownerOptions"></datalist></div>
 </div>
 <label for="description">업무 내용 *</label><textarea id="description" class="field" rows="4" required maxlength="6000" placeholder="요청 사항, 확인이 필요한 부분, 도면 링크를 적어 주세요."></textarea>
-<div class="form-grid"><div><label for="due">기한</label><input id="due" class="field" type="date"></div><div><label for="status">진행상태</label><select id="status" class="field"></select></div></div>
+<div class="form-grid task-schedule-fields"><div><label for="due">기한</label><input id="due" class="field" type="date"></div><div><label for="priority">우선순위</label><select id="priority" class="field" required><option value="">없음</option><option value="high">높음 (빨강)</option><option value="normal" selected>보통 (노랑)</option><option value="low">낮음 (초록)</option></select></div><div><label for="status">진행상태</label><select id="status" class="field"></select></div></div>
 <p class="feedback" id="formError" role="status"></p>
 <div class="actions"><button class="btn" id="cancel" type="button">취소</button><button class="btn primary">저장하고 채팅 열기</button></div>
 </form></dialog>
@@ -468,7 +482,7 @@ const defaults={
  category:['평면·공간계획','입면·상세도','3D·렌더링','마감·자재','가구·집기','발주처 협의','인허가·현장 확인']
 };
 const filterKeys=['stage','category','owner','status'];
-const fields=['project','stage','category','owner','description','due','status'];
+const fields=['project','stage','category','owner','description','due','priority','status'];
 const settingsKinds={project:'프로젝트',stage:'설계 단계',category:'업무 구분',owner:'담당자',status:'진행상태'};
 const maxLengths={project:70,stage:45,category:45,owner:60,status:45};
 const client=globalThis.supabase?.createClient(
@@ -1072,7 +1086,7 @@ get('orderToggle').onclick=()=>{reordering=!reordering;drawList();};
 async function moveTask(taskId,neighborId,direction){
  if(saving)return;
  const index=tasks.findIndex(t=>t.id===taskId),neighbor=tasks.findIndex(t=>t.id===neighborId);
- if(index<0||neighbor<0||tasks[index].project!==tasks[neighbor].project)return;
+ if(index<0||neighbor<0||tasks[index].project!==tasks[neighbor].project||taskPriorityRank(tasks[index])!==taskPriorityRank(tasks[neighbor]))return;
  [tasks[index],tasks[neighbor]]=[tasks[neighbor],tasks[index]];
  drawList();await save();
  const next=get('order-'+taskId+'-'+direction);
@@ -1084,7 +1098,8 @@ function reorderControls(task,index,visible){
   const neighbor=visible[index+step];
   const control=button(label,e=>{e.stopPropagation();if(neighbor)void moveTask(task.id,neighbor.id,step);});
   control.id='order-'+task.id+'-'+step;
-  control.disabled=!neighbor;
+  control.disabled=!neighbor||taskPriorityRank(task)!==taskPriorityRank(neighbor);
+  if(neighbor&&control.disabled)control.title='같은 우선순위 안에서만 이동할 수 있습니다.';
   control.setAttribute('aria-label',taskLabel(task)+' '+label+' 이동');
   group.append(control);
  }
@@ -1195,32 +1210,72 @@ function updateStudioScope(){
  button.disabled=!mine;
  get('studioMineHint').hidden=Boolean(mine);
 }
+const taskPriorityLabels={high:'높음',normal:'보통',low:'낮음'};
+const taskPriorityRanks={high:3,normal:2,low:1};
+function taskPriority(value){
+ return Object.hasOwn(taskPriorityLabels,value)?value:'normal';
+}
+function taskPriorityRank(task){
+ return task.due?taskPriorityRanks[taskPriority(task.priority)]:0;
+}
+function taskDueCell(task){
+ if(!task.due)return el('td','—','due');
+ const priority=taskPriority(task.priority),cell=el('td','','due');
+ const content=el('span','','due-with-priority'),dot=el('span','','priority-dot');
+ dot.dataset.priority=priority;
+ dot.setAttribute('role','img');
+ dot.setAttribute('aria-label','우선순위 '+taskPriorityLabels[priority]);
+ dot.title='우선순위 '+taskPriorityLabels[priority];
+ content.append(dot,document.createTextNode(task.due));
+ cell.append(content);return cell;
+}
+function completedTasksKey(){
+ return 'work-board-show-completed:'+(user?.id??'anonymous');
+}
+function showCompletedTasks(){
+ try{return localStorage.getItem(completedTasksKey())==='true';}catch{return get('showCompletedTasks').checked;}
+}
+get('showCompletedTasks').onchange=event=>{
+ try{localStorage.setItem(completedTasksKey(),String(event.target.checked));}catch{}
+ drawList();
+};
 function drawList(){
  const q=get('search').value.trim().toLowerCase();
  const filters=filterKeys.map(key=>[key,get(key+'Filter').value]);
  const projectTasks=tasks.filter(t=>t.project===project);
- const visible=projectTasks.filter(t=>filters.every(([key,value])=>!value||t[key]===value)&&(!q||taskContent(t).toLowerCase().includes(q)));
+ // Stable sorting keeps the stored order within a priority. New tasks are prepended.
+ const showCompleted=showCompletedTasks();
+ get('showCompletedTasks').checked=showCompleted;
+ const matching=projectTasks.filter(t=>filters.every(([key,value])=>!value||t[key]===value)&&(!q||taskContent(t).toLowerCase().includes(q)));
+ const visible=matching.filter(t=>showCompleted||t.status!=='완료')
+  .sort((a,b)=>taskPriorityRank(b)-taskPriorityRank(a));
  drawProjectNotes();
  updateStudioScope();
  get('overviewUnread').textContent=String(projectTasks.reduce((total,t)=>total+unreadCount(t),0));
  get('count').textContent=visible.length+'개 업무';
  const toggle=get('orderToggle');
- toggle.disabled=visible.length<2&&!reordering;
+ toggle.disabled=!reordering&&!visible.some((task,index)=>index>0&&taskPriorityRank(task)===taskPriorityRank(visible[index-1]));
  toggle.textContent=reordering?'업무 순서 변경 완료':'업무 순서 변경';
  toggle.setAttribute('aria-pressed',String(reordering));
  get('empty').hidden=visible.length>0;
- get('empty').textContent=!project?'상단의 프로젝트 설정에서 프로젝트를 등록하세요.':tasks.some(t=>t.project===project)?'조건에 맞는 업무가 없습니다.':'업무 등록을 눌러 이 프로젝트의 첫 업무를 추가하세요.';
+ get('empty').textContent=!project?'상단의 프로젝트 설정에서 프로젝트를 등록하세요.':!showCompleted&&matching.length?'완료된 업무가 숨겨져 있습니다. ‘완료 업무 표시’를 켜면 볼 수 있습니다.':projectTasks.length?'조건에 맞는 업무가 없습니다.':'업무 등록을 눌러 이 프로젝트의 첫 업무를 추가하세요.';
  get('tasks').replaceChildren(...visible.map((t,index)=>{
   const row=el('tr');row.dataset.active=String(t.id===selected);
+  row.dataset.completed=String(t.status==='완료');
   const expanded=t.id===selected;
   const status=el('td'),statusSelect=el('select','','badge status-select');
   statusSelect.replaceChildren(...choices('status').map(value=>option(value)));
   statusSelect.value=t.status;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
   statusSelect.setAttribute('aria-label',taskLabel(t)+' 진행상태');
-  statusSelect.onchange=()=>{
-   t.status=statusSelect.value;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);save();
-   const filter=get('statusFilter');
-   if(filter.value&&filter.value!==t.status){drawList();filter.focus();}
+  statusSelect.onchange=async()=>{
+   t.status=statusSelect.value;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
+   row.dataset.completed=String(t.status==='완료');
+   const filter=get('statusFilter'),hideCompleted=!showCompleted&&t.status==='완료';
+   const leaveFilter=filter.value&&filter.value!==t.status;
+   if(hideCompleted||leaveFilter)drawList();
+   await save();
+   if(hideCompleted)get('showCompletedTasks').focus();
+   else if(leaveFilter)filter.focus();
   };
   status.append(statusSelect);
   const total=t.messages.length;
@@ -1237,7 +1292,7 @@ function drawList(){
    const remove=button('삭제',e=>{e.stopPropagation();removeWork(t);},'btn work-delete-button');
    remove.setAttribute('aria-label',taskLabel(t)+' 업무 삭제');content.append(remove);
   }
-  row.append(el('td',t.stage),el('td',t.category),el('td',t.owner),content,el('td',t.due||'—','due'),status,chat);
+  row.append(el('td',t.stage),el('td',t.category),el('td',t.owner),content,taskDueCell(t),status,chat);
   return row;
  }));
 }
@@ -1266,7 +1321,7 @@ function drawDetail(){
  if(chatWindowTask){
   document.title=taskLabel(t)+' · 업무 채팅';
   actions.append(button('창 닫기',()=>window.close()));
- }else actions.append(button('편집',()=>editTask(t)),button('새 창 열기',()=>openChatWindow(t)),button('닫기',()=>openTask(null)));
+ }else actions.append(button('내용편집',()=>editTask(t)),button('새 창 열기',()=>openChatWindow(t)),button('닫기',()=>openTask(null)));
  const heading=el('h2',taskLabel(t));heading.id='chatHeading';
  head.append(heading,actions);detail.append(head);
  const chat=el('div','','chat'),history=el('div','','messages'),form=el('form'),label=el('label','메시지'),input=el('textarea'),send=el('div','','actions');
@@ -1333,10 +1388,18 @@ function drawDetail(){
  };
  chat.append(history,form);detail.append(chat);messages();
 }
+function syncTaskPriority(){
+ const priority=get('priority');
+ priority.disabled=!get('due').value;
+ priority.value=priority.disabled?'':taskPriority(priority.value);
+}
+get('due').addEventListener('input',syncTaskPriority);
 function editTask(t){
  editing=t?.id??null;get('dialogHeading').textContent=t?'업무 편집':'업무 등록';get('formError').textContent='';
  const initial={project,status:choices('status')[0]};
  for(const key of fields)get(key).value=t?.[key]??initial[key]??'';
+ get('priority').value=taskPriority(t?.priority);
+ syncTaskPriority();
  if(t)get('description').value=taskContent(t);
  projectFit(get('project'));
  get('dialog').showModal();
@@ -1352,6 +1415,7 @@ get('taskForm').onsubmit=e=>{
  e.preventDefault();
  const values=Object.fromEntries(fields.map(key=>[key,get(key).value.trim()]));
  values.project=project;
+ values.priority=values.due?taskPriority(values.priority):'';
  if(!project)return;
  const missing=['stage','category','owner','description'].find(key=>!values[key]);
  if(missing){get('formError').textContent='별표가 있는 항목을 입력해 주세요.';get(missing).focus();return;}
