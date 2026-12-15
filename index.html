@@ -1613,14 +1613,17 @@ function editLeave(record){
  leaveEditId=record?.id??null;
  get('leaveDelete').hidden=!record;
  get('leaveHeading').textContent=record?'연차·반차 편집':'연차·반차 등록';
- get('leavePerson').replaceChildren(...leavePeople().map(row=>option(row.person)));
- if(record)get('leavePerson').value=record.person;
+ const people=leavePeople().map(row=>row.person),personField=get('leavePerson');
+ const requestedPerson=record?.person??currentNickname();
+ personField.replaceChildren(option('','담당자 선택'),...people.map(person=>option(person)));
+ personField.value=people.includes(requestedPerson)?requestedPerson:'';
  get('leaveStart').value=record?.start??'';
  get('leaveEnd').value=record?.end??'';
  get('leaveType').value=record?.type??'연차';
  get('leaveDays').value=record?.days??1;
  get('leaveStatus').value=record?.status??'미제출';
- get('leaveError').textContent='';adjustLeaveType();get('leaveDialog').showModal();
+ get('leaveError').textContent=!record&&!personField.value?'담당자를 선택해 주세요. 자동으로 선택하려면 닉네임을 보유 연차에 등록된 이름과 동일하게 설정해 주세요.':'';
+ adjustLeaveType();get('leaveDialog').showModal();
 }
 function adjustLeaveType(){
  const half=get('leaveType').value!=='연차';
