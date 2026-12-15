@@ -498,7 +498,7 @@ if(chatWindowTask)document.body.classList.add('chat-window');
 const drafts=new Map();
 let project='',selected=null,editing=null,settingsAction=null;
 let tasks=[],catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
-let user=null,role=null,teamId=null,teamName='',overviewRequest=0,revision=-1,channel=null,saving=false,refreshing=false,pending=false;
+let user=null,role=null,teamId=null,teamName='',overviewRequest=0,revision=-1,sharedRevision=-1,channel=null,saving=false,refreshing=false,pending=false;
 let readCounts={};
 let statusColors={};
 let projectNotices={},projectMemos={};
@@ -533,10 +533,10 @@ function markRead(task){
  try{localStorage.setItem('work-board-reads:'+user.id,JSON.stringify(readCounts));}catch{}
 }
 function applyBoard(data){
- if(data.revision<revision)return;
+ if(data.revision<revision||data.sharedRevision<sharedRevision)return;
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
- revision=data.revision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];resources=data.board.resources??[];boardAlerts=data.board.boardAlerts??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
+ revision=data.revision;sharedRevision=data.sharedRevision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];resources=data.board.resources??[];boardAlerts=data.board.boardAlerts??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
  if(!choices('project').includes(project))project=choices('project')[0]??'';
  if(chatWindowTask){
   selected=chatWindowTask;
@@ -564,12 +564,12 @@ async function refresh(force=false){
  refreshing=true;
  const accountId=user.id;
  try{
-  const {data,error}=await client.from('work_board_team_state').select('revision,board').eq('team_id',teamId).single();
+  const {data,error}=await client.rpc('read_work_board_with_shared');
   if(user?.id!==accountId)return;
-  if(error)throw error;
+  if(error||!data)throw error??new Error('Board unavailable');
   if(!force&&editingBoard()){pending=true;return;}
   pending=false;
-  if(data.revision>revision)applyBoard(data);
+  if(data.revision>revision||data.sharedRevision>sharedRevision)applyBoard(data);
  }catch(error){
   if(force)throw error;
   get('feedback').textContent='공용 데이터 새로고침에 실패했습니다.';
@@ -584,17 +584,18 @@ async function save(chatChange=null){
  try{
   const {data,error}=chatChange
    ?await client.rpc('mutate_team_work_board_chat',{expected_revision:revision,...chatChange})
-   :await client.rpc('save_team_work_board',{expected_revision:revision,new_board:snapshot});
+   :await client.rpc('save_work_board_with_shared',{expected_revision:revision,expected_shared_revision:sharedRevision,new_board:snapshot});
   if(user?.id!==accountId)return;
   if(error)throw error;
-  if(chatChange)applyBoard(data);else revision=data;
+  if(chatChange)await refresh(true);
+  else {revision=data.revision;sharedRevision=data.sharedRevision;}
   feedback.textContent='';
  }catch(error){
   if(user?.id!==accountId)return;
   const message=error.message?.includes('BOARD_CONFLICT')
    ?'다른 팀원이 먼저 수정했습니다. 최신 업무를 불러왔으니 변경을 다시 적용해 주세요.'
    :'저장하지 못했습니다. 앱과 팀원 권한 설정을 확인한 뒤 다시 시도해 주세요.';
-  try{revision=-1;await refresh(true);}catch{revision=-1;}
+  try{revision=-1;sharedRevision=-1;await refresh(true);}catch{revision=-1;sharedRevision=-1;}
   feedback.textContent=message;
   if(get('settings').open)get('settings').close();
  }finally{
@@ -604,7 +605,7 @@ async function save(chatChange=null){
 }
 function clearSession(){
  if(channel){void client.removeChannel(channel);channel=null;}
- user=null;role=null;teamId=null;teamName='';overviewRequest++;revision=-1;project='';selected=null;readCounts={};drafts.clear();
+ user=null;role=null;teamId=null;teamName='';overviewRequest++;revision=-1;sharedRevision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
@@ -627,7 +628,7 @@ async function enterBoard(session){
  updateAccountLabel();
  get('settingsOpen').hidden=role!=='admin';get('loginPanel').hidden=true;get('app').hidden=false;
  if(revision<0){clearSession();throw new Error('업무 보드를 불러오지 못했습니다. Supabase 설정을 확인해 주세요.');}
- if(!chatWindowTask)showPage(role==='admin'?'studioAll':'studio');
+ if(!chatWindowTask)showPage('studio');
  channel=client.channel('work-board-team-'+teamId)
   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'work_board_team_state',filter:'team_id=eq.'+teamId},()=>void refresh())
   .subscribe();
@@ -1250,7 +1251,8 @@ async function renderAllTeams(){
   const {data,error}=await client.rpc('read_team_project_overview');
   if(request!==overviewRequest||role!=='admin'||activePage!=='studioAll')return;
   if(error||!Array.isArray(data))throw error??new Error('Invalid overview');
-  renderStudioGroups(data,true);feedback.textContent='';
+  const ownTeamFirst=[...data].sort((a,b)=>Number(b.teamId===teamId)-Number(a.teamId===teamId));
+  renderStudioGroups(ownTeamFirst,true);feedback.textContent='';
  }catch(error){
   if(request===overviewRequest&&role==='admin'&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
  }
