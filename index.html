@@ -191,6 +191,7 @@ button,input,select,textarea{font-family:inherit}
 .board-new{flex:none;margin-inline-start:auto;padding:2px 5px;border-radius:7px;background:#ffe8a1;color:#553a05;font-size:11px;font-weight:900;line-height:1.25;transform:rotate(-5deg)}
 .board-new::before{content:"✦";margin-inline-end:2px}
 .leave-unsubmitted{font-weight:800;color:#146642}
+#leaveEntries .leave-upcoming-unsubmitted>td{background:#e1effc}
 .leave-search{display:flex;align-items:end;gap:8px;margin:8px 0 10px}
 .leave-search>div{flex:1;min-width:0;max-width:360px}
 .leave-search label{margin-top:0}
@@ -1929,6 +1930,9 @@ function leaveWorkStatusCell(types){
  }
  return cell;
 }
+function isUpcomingUnsubmittedLeave(record,today,through){
+ return record.status==='미제출'&&record.start>=today&&record.start<=through;
+}
 function renderLeave(){
  const year=leaveYear();
  const records=leaveData.entries.filter(row=>Number(row.start.slice(0,4))===year).sort((a,b)=>b.start.localeCompare(a.start));
@@ -1940,7 +1944,9 @@ function renderLeave(){
  });
  get('leaveSearchReset').disabled=!query;
  const allowances=leavePeople();
- const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+ const now=new Date(),dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
+ const today=dayFormat.format(now);
+ const through=dayFormat.format(new Date(now.getTime()+7*86400000));
  const todayLeave=leaveOnDate(leaveData.entries,today);
  const canReorder=role==='admin';
  get('allowanceOpen').hidden=!canReorder;
@@ -1966,6 +1972,7 @@ function renderLeave(){
  get('leaveEntries').replaceChildren(...visible.map(record=>{
   const row=leaveRow([record.person,record.start,record.end,record.type,record.days,record.status]),action=el('td');
   if(record.status==='미제출')row.children[5].className='leave-unsubmitted';
+  if(isUpcomingUnsubmittedLeave(record,today,through))row.classList.add('leave-upcoming-unsubmitted');
   if(record.status==='취소')row.className='leave-cancelled';
   action.append(button('편집',()=>editLeave(record)));row.append(action);return row;
  }));
