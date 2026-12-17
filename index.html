@@ -1473,7 +1473,7 @@ dialog::backdrop { background: #1a151875; }
 <label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
 <div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기본 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option></select></div>
 <section class="theme-switch" aria-labelledby="desktopChatHeading">
- <h3 id="desktopChatHeading">업무 채팅 Windows 알림</h3>
+ <h3 id="desktopChatHeading">업무 배정·채팅 Windows 알림</h3>
  <p class="muted" id="desktopChatStatus" role="status"></p>
  <div class="actions" style="justify-content:flex-start;margin-top:8px">
   <button class="btn" type="button" id="desktopChatToggle">Windows 알림 켜기</button>
@@ -3549,12 +3549,15 @@ function checkAssignmentNotices(boardTasks){
  const nickname=currentNickname();
  const myTasks=new Map(boardTasks.filter(task=>nickname&&task.owner===nickname).map(task=>[task.id,task]));
  pendingAssignments=pendingAssignments.map(task=>myTasks.get(task.id)).filter(Boolean);
+ const newlyAssigned=[];
  if(knownAssignmentIds){
   const pendingIds=new Set(pendingAssignments.map(task=>task.id));
   for(const task of myTasks.values()){
-   if(!knownAssignmentIds.has(task.id)&&!pendingIds.has(task.id))pendingAssignments.push(task);
+   if(!knownAssignmentIds.has(task.id)&&!pendingIds.has(task.id))newlyAssigned.push(task);
   }
  }
+ pendingAssignments.push(...newlyAssigned);
+ if(newlyAssigned.length)showDesktopAssignmentNotice(newlyAssigned[0],newlyAssigned.length);
  knownAssignmentIds=new Set(boardTasks.map(task=>task.id));
  try{localStorage.setItem(key,JSON.stringify([...knownAssignmentIds]));}catch{}
  renderAssignmentNotice();
@@ -3563,11 +3566,12 @@ get('assignmentToastClose').onclick=()=>{
  pendingAssignments.shift();
  renderAssignmentNotice();
 };
-get('assignmentToastOpen').onclick=()=>{
- const notice=pendingAssignments.shift();
+get('assignmentToastOpen').onclick=()=>openAssignedTask(pendingAssignments[0]?.id);
+function openAssignedTask(taskId){
+ const task=tasks.find(item=>item.id===taskId);
+ pendingAssignments=pendingAssignments.filter(item=>item.id!==taskId);
  renderAssignmentNotice();
- const task=notice&&tasks.find(item=>item.id===notice.id);
- if(!task)return;
+ if(!task||task.owner!==currentNickname())return;
  openStudioProject(task.project,'');
  openTask(null);
  const cell=get('work-content-'+task.id);
@@ -3576,8 +3580,8 @@ get('assignmentToastOpen').onclick=()=>{
   cell.scrollIntoView({block:'center'});
   setTimeout(()=>cell.classList.remove('assignment-target'),2400);
  }
-};
-let desktopChatNotice=null;
+}
+const desktopWorkNotices=new Map();
 const desktopChatKey=()=> 'team-work-board:desktop-chat:'+user?.id;
 function desktopChatEnabled(){
  if(!user||!window.isSecureContext||!('Notification' in window)||Notification.permission!=='granted')return false;
@@ -3596,28 +3600,44 @@ function updateDesktopChatControls(){
   enabled?'다른 화면을 보고 있을 때 알림을 받습니다.':'Windows 알림이 꺼져 있습니다.';
 }
 function closeDesktopChatNotice(){
- desktopChatNotice?.close();desktopChatNotice=null;
+ for(const notice of desktopWorkNotices.values())notice.close();
+ desktopWorkNotices.clear();
 }
-function showDesktopChatNotice(task,count=1,preview=false){
+function showDesktopWorkNotice({tag,title,body,onClick,preview=false}){
  if(!desktopChatEnabled()||(!preview&&!document.hidden&&document.hasFocus()))return;
  const viewer=user.id;
- closeDesktopChatNotice();
+ desktopWorkNotices.get(tag)?.close();
  try{
-  const notice=new Notification(preview?'업무 채팅 알림 테스트':'새 업무 채팅',{
-   body:preview?'Windows에 시험 알림이 표시되었습니다.':task.project+(count>1?' · 새 메시지 '+count+'건':''),
-   tag:'work-board-desktop-chat'
-  });
-  desktopChatNotice=notice;
+  const notice=new Notification(title,{body,tag});
+  desktopWorkNotices.set(tag,notice);
+  notice.onclose=()=>{if(desktopWorkNotices.get(tag)===notice)desktopWorkNotices.delete(tag);};
   notice.onclick=()=>{
    notice.close();
    if(user?.id!==viewer)return;
    window.focus();
+   onClick?.();
+  };
+ }catch{}
+}
+function showDesktopChatNotice(task,count=1,preview=false){
+ showDesktopWorkNotice({
+  tag:'work-board-desktop-chat',preview,
+  title:preview?'업무 알림 테스트':'새 업무 채팅',
+  body:preview?'Windows에 시험 알림이 표시되었습니다.':task.project+(count>1?' · 새 메시지 '+count+'건':''),
+  onClick:()=>{
    if(task&&tasks.some(item=>item.id===task.id)){
     dismissScreenChatNotice();
     openStudioProject(task.project,'');openTask(task.id);get('chatInput')?.focus();
    }
-  };
- }catch{}
+  }
+ });
+}
+function showDesktopAssignmentNotice(task,count){
+ showDesktopWorkNotice({
+  tag:'work-board-desktop-assignment',title:'새 업무 배정',
+  body:task.project+(count>1?' · 새 업무 '+count+'건':''),
+  onClick:()=>openAssignedTask(task.id)
+ });
 }
 get('desktopChatToggle').onclick=async()=>{
  const viewer=user?.id;
