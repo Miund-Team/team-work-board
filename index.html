@@ -559,11 +559,22 @@ dialog::backdrop { background: #1a151875; }
  border-radius: 50%;
  background: var(--chat-author-color);
 }
+.screen-notice-stack { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: grid; gap: 8px; width: min(360px, calc(100vw - 28px)); pointer-events: none; }
+.screen-notice-stack .chat-toast { position: static; width: 100%; pointer-events: auto; }
+.assignment-toast p { white-space: pre-line; }
+.work-content.assignment-target { outline: 2px solid var(--accent); outline-offset: -3px; background: var(--accent-soft); }
+@media(max-width:540px) { .screen-notice-stack { right: 14px; bottom: 14px; } }
 </style>
+<div class="screen-notice-stack">
+<aside class="chat-toast assignment-toast" id="assignmentToast" aria-label="새 업무 배정 알림" hidden>
+ <div role="status" aria-live="polite"><strong>새 업무가 배정되었습니다</strong><p id="assignmentToastSummary"></p></div>
+ <div class="actions"><button class="btn primary" id="assignmentToastOpen" type="button">업무 보기</button><button class="btn" id="assignmentToastClose" type="button">닫기</button></div>
+</aside>
 <aside class="chat-toast" id="chatToast" aria-label="새 채팅 알림" hidden>
 <div role="status" aria-live="polite"><strong>새 업무 채팅</strong><p id="chatToastSummary"></p></div>
 <div class="actions"><button class="btn primary" id="chatToastOpen" type="button">채팅 보기</button><button class="btn" id="chatToastClose" type="button">닫기</button></div>
 </aside>
+</div>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">업무 보드 로그인</h1>
 <form id="loginForm"><label for="email">팀원 이메일</label><input class="field" type="email" id="email" autocomplete="username" required>
@@ -949,6 +960,7 @@ function markRead(task){
 }
 function applyBoard(data){
  if(data.revision<revision||data.sharedRevision<sharedRevision)return;
+ checkAssignmentNotices(data.board.tasks);
  checkScreenChatNotices(data.board.tasks);
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
@@ -1006,6 +1018,7 @@ async function save(chatChange=null){
   if(chatChange)await refresh(true);
   else {
    revision=data.revision;sharedRevision=data.sharedRevision;
+   checkAssignmentNotices(snapshot.tasks);
    if(data.boardAlerts){boardAlerts=data.boardAlerts;drawProjects();}
   }
   feedback.textContent='';
@@ -1027,6 +1040,7 @@ function clearSession(){
  resetServerIndexSession();
  resetTeamChatSession();
  if(channel){void client.removeChannel(channel);channel=null;}
+ resetAssignmentNotices();
  chatNoticeSnapshot=null;dismissScreenChatNotice();
  user=null;role=null;teamId=null;teamName='';overviewRequest++;revision=-1;sharedRevision=-1;project='';selected=null;readCounts={};drafts.clear();
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
@@ -2890,6 +2904,58 @@ renderChildcareRooms();
 
 
 
+let assignmentAccount=null,knownAssignmentIds=null,pendingAssignments=[];
+function resetAssignmentNotices(){
+ assignmentAccount=null;knownAssignmentIds=null;pendingAssignments=[];
+ renderAssignmentNotice();
+}
+function renderAssignmentNotice(){
+ const task=pendingAssignments[0],toast=get('assignmentToast');
+ toast.hidden=!task;
+ get('assignmentToastSummary').textContent=task
+  ?task.project+' · '+taskLabel(task)+(pendingAssignments.length>1?'\n대기 중인 새 업무 '+(pendingAssignments.length-1)+'건':''):'';
+}
+function checkAssignmentNotices(boardTasks){
+ if(!user||chatWindowTask)return;
+ const key='work-board-assignment-notices:'+user.id+':'+teamId;
+ if(assignmentAccount!==key){
+  resetAssignmentNotices();assignmentAccount=key;
+  try{
+   const saved=JSON.parse(localStorage.getItem(key)??'null');
+   if(Array.isArray(saved))knownAssignmentIds=new Set(saved);
+  }catch{}
+ }
+ const nickname=currentNickname();
+ const myTasks=new Map(boardTasks.filter(task=>nickname&&task.owner===nickname).map(task=>[task.id,task]));
+ pendingAssignments=pendingAssignments.map(task=>myTasks.get(task.id)).filter(Boolean);
+ if(knownAssignmentIds){
+  const pendingIds=new Set(pendingAssignments.map(task=>task.id));
+  for(const task of myTasks.values()){
+   if(!knownAssignmentIds.has(task.id)&&!pendingIds.has(task.id))pendingAssignments.push(task);
+  }
+ }
+ knownAssignmentIds=new Set(boardTasks.map(task=>task.id));
+ try{localStorage.setItem(key,JSON.stringify([...knownAssignmentIds]));}catch{}
+ renderAssignmentNotice();
+}
+get('assignmentToastClose').onclick=()=>{
+ pendingAssignments.shift();
+ renderAssignmentNotice();
+};
+get('assignmentToastOpen').onclick=()=>{
+ const notice=pendingAssignments.shift();
+ renderAssignmentNotice();
+ const task=notice&&tasks.find(item=>item.id===notice.id);
+ if(!task)return;
+ openStudioProject(task.project,'');
+ openTask(null);
+ const cell=get('work-content-'+task.id);
+ if(cell){
+  cell.classList.add('assignment-target');
+  cell.scrollIntoView({block:'center'});
+  setTimeout(()=>cell.classList.remove('assignment-target'),2400);
+ }
+};
 let chatNoticeSnapshot=null;
 let chatToastTimer=null;
 let chatToastTarget=null;
