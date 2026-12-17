@@ -416,6 +416,10 @@ button,input,select,textarea{font-family:inherit}
 .bingo-fixed-card{display:flex;flex-direction:column;overflow:hidden}
 .bingo-fixed-card .bingo-players,.bingo-fixed-card .bingo-log{flex:1;min-height:0;overflow:auto;max-height:none}
 .bingo-settings-card{margin:0 0 14px}
+.bingo-host-transfer{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
+.bingo-host-transfer .field{flex:1 1 120px;min-width:0;padding-block:5px}
+.bingo-host-transfer label{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bingo-host-transfer .btn{white-space:nowrap}
 </style>
 <aside class="chat-toast" id="chatToast" aria-label="새 채팅 알림" hidden>
 <div role="status" aria-live="polite"><strong>새 업무 채팅</strong><p id="chatToastSummary"></p></div>
@@ -638,6 +642,9 @@ button,input,select,textarea{font-family:inherit}
 </section></div><div class="bingo-stack">
 <section class="utility-card bingo-fixed-card" aria-labelledby="bingoPlayersHeading">
 <div class="bingo-section-head"><h2 id="bingoPlayersHeading">참가자</h2><div class="actions"><button id="bingoJoin" class="btn" type="button">참가</button><button id="bingoLeave" class="btn" type="button" hidden>나가기</button><button id="bingoReset" class="btn" type="button" hidden>게임 초기화</button></div></div>
+<div id="bingoHostTransfer" class="bingo-host-transfer" hidden>
+<label class="sr-only" for="bingoNextHost">다음 방장</label><select class="field" id="bingoNextHost"></select>
+<button class="btn" type="button" id="bingoPassHost">방장 넘기기</button></div>
 <ul id="bingoPlayers" class="bingo-players"></ul>
 </section>
 <section class="utility-card bingo-fixed-card" aria-labelledby="bingoLogHeading"><h2 id="bingoLogHeading">호출 기록</h2>
@@ -3030,7 +3037,8 @@ function analyzeBingo(board,called){
 const bingoErrors={
  BINGO_JOIN_UNAVAILABLE:'게임이 진행 중이거나 참가자가 8명입니다.',
  BINGO_GAME_RUNNING:'게임이 이미 진행 중입니다.',
- BINGO_HOST_REQUIRED:'방장만 게임을 설정할 수 있습니다.',
+ BINGO_HOST_REQUIRED:'방장만 게임을 설정하거나 방장을 넘길 수 있습니다.',
+ BINGO_INVALID_HOST:'방장을 넘길 참가자를 다시 선택해 주세요.',
  BINGO_MORE_PLAYERS:'2명 이상 참가해야 게임을 시작할 수 있습니다.',
  BINGO_INVALID_SETTINGS:'입력 시간, 목표 줄 수와 주제 목록을 확인해 주세요.',
  BINGO_INPUT_CLOSED:'빙고판 입력 시간이 끝났습니다.',
@@ -3092,6 +3100,10 @@ const bingoInputs=Array.from({length:25},(_,index)=>{
 });
 get('bingoJoin').onclick=()=>void editBingo('join');
 get('bingoLeave').onclick=()=>void editBingo('leave');
+get('bingoPassHost').onclick=()=>{
+ const playerId=get('bingoNextHost').value;
+ if(playerId)void editBingo('transfer_host',{playerId});
+};
 get('bingoSettings').onsubmit=event=>{
  event.preventDefault();
  const minutes=get('bingoMinutes').valueAsNumber,target=get('bingoTarget').valueAsNumber;
@@ -3168,7 +3180,13 @@ function renderBingo(){
  if(signature===bingoRendered)return;
  bingoRendered=signature;
  const me=game.players.find(player=>player.id===id);
- const host=game.players[0]?.id===id,waiting=phase==='waiting',current=phase==='playing'?game.players[game.turn]:null;
+ const hostId=game.hostId??game.players[0]?.id;
+ const host=hostId===id,waiting=phase==='waiting',current=phase==='playing'?game.players[game.turn]:null;
+ const candidates=game.players.filter(player=>player.id!==hostId);
+ get('bingoHostTransfer').hidden=!host||!candidates.length;
+ const hostSelect=get('bingoNextHost'),selectedHost=hostSelect.value;
+ hostSelect.replaceChildren(...candidates.map(player=>option(player.id,player.name)));
+ if(candidates.some(player=>player.id===selectedHost))hostSelect.value=selectedHost;
  const called=new Set(game.calls.map(call=>call.key));
  const score=me?analyzeBingo(me.board,called):null;
  get('bingoPhase').textContent={waiting:'대기',input:'입력 중',playing:'진행 중',finished:'종료'}[phase];
@@ -3201,8 +3219,8 @@ function renderBingo(){
   get('bingoTopics').value=game.topics.join('\n');
  }
  settings.hidden=!host||!waiting;
- get('bingoPlayers').replaceChildren(...game.players.map((player,index)=>el('li',
-  player.name+(index===0?' · 방장':'')+' · '+player.lines+'줄')));
+ get('bingoPlayers').replaceChildren(...game.players.map(player=>el('li',
+  player.name+(player.id===hostId?' · 방장':'')+' · '+player.lines+'줄')));
  const logSignature=JSON.stringify(game.calls);
  if(logSignature===bingoLogRendered)return;
  const log=get('bingoLog').closest('.bingo-log');
