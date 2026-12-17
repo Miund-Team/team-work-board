@@ -393,10 +393,12 @@ button,input,select,textarea{font-family:inherit}
 .server-index-table td:not(:nth-child(3)){white-space:nowrap}
 .server-index-table td:nth-child(3){width:100%;overflow-wrap:anywhere}
 .server-index-more{margin-top:10px}
-.bingo-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bingo-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:8px}
 .bingo-summary>div{background:#e9f2eb;border:1px solid var(--line);border-radius:10px;padding:9px 12px;overflow-wrap:anywhere}
 .bingo-summary span,.bingo-summary strong{display:block}.bingo-summary span{font-size:13px;color:var(--muted)}.bingo-summary strong{margin-top:4px}
-.bingo-message{margin:10px 0;color:#285142}.bingo-columns{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.bingo-message{align-content:center;margin:0;padding:0 12px;border-radius:9px;background:#e8f2ec;color:#235441;font-size:14px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bingoTopicCard[data-active=true]{background:#ccebd9;border-color:#96c3aa}
+#bingoTopicCard[data-active=true] #bingoTopic{color:#17483a;font-size:clamp(22px,3.3vw,36px);font-weight:800;line-height:1.15}.bingo-columns{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:stretch}
 .bingo-board-column,.bingo-board-card{display:flex;flex-direction:column;min-width:0}
 .bingo-board-card,.bingo-board-card .bingo-grid{flex:1}
 .bingo-stack{display:grid;gap:14px}.bingo-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -408,10 +410,10 @@ button,input,select,textarea{font-family:inherit}
 .bingo-call,.bingo-settings{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.bingo-settings{grid-template-columns:1fr 1fr}
 .bingo-start{margin-top:8px}.bingo-players{margin:8px 0;padding-inline-start:20px}.bingo-players li{padding:3px 0}
 .bingo-log{overflow:auto;max-height:300px;margin-top:8px}.bingo-log .leave-table{min-width:300px}
-@media(max-width:850px){.bingo-columns{grid-template-columns:1fr}.bingo-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.bingo-columns{--bingo-players-height:220px;--bingo-log-height:268px;--bingo-gap:14px}
-.bingo-stack{grid-template-rows:var(--bingo-players-height) var(--bingo-log-height);gap:var(--bingo-gap)}
-.bingo-board-column{height:calc(var(--bingo-players-height) + var(--bingo-log-height) + var(--bingo-gap))}
+@media(max-width:850px){.bingo-columns{grid-template-columns:1fr}}
+.bingo-columns{--bingo-players-height:164px;--bingo-message-height:42px;--bingo-log-height:268px;--bingo-gap:14px}
+.bingo-stack{grid-template-rows:var(--bingo-players-height) var(--bingo-message-height) var(--bingo-log-height);gap:var(--bingo-gap)}
+.bingo-board-column{height:calc(var(--bingo-players-height) + var(--bingo-message-height) + var(--bingo-log-height) + 2 * var(--bingo-gap))}
 .bingo-board-card,.bingo-fixed-card{min-height:0}
 .bingo-fixed-card{display:flex;flex-direction:column;overflow:hidden}
 .bingo-fixed-card .bingo-players,.bingo-fixed-card .bingo-log{flex:1;min-height:0;overflow:auto;max-height:none}
@@ -624,10 +626,10 @@ button,input,select,textarea{font-family:inherit}
 <main id="bingoView" aria-labelledby="bingoHeading" hidden>
 <header class="top"><div><h1 id="bingoHeading">빙고게임</h1></div></header>
 <div class="bingo-summary">
-<div><span>상태</span><strong id="bingoPhase"></strong></div><div><span>주제</span><strong id="bingoTopic"></strong></div>
-<div><span>입력 남은 시간</span><strong id="bingoTimer"></strong></div><div><span>현재 차례</span><strong id="bingoTurn"></strong></div>
+<div><span>상태</span><strong id="bingoPhase"></strong></div><div id="bingoTopicCard"><span>주제</span><strong id="bingoTopic"></strong></div>
+<div><span>입력 남은 시간</span><strong id="bingoTimer"></strong></div>
 </div>
-<p id="bingoMessage" class="bingo-message" role="status"></p><p id="bingoError" class="feedback" role="status"></p>
+<p id="bingoError" class="feedback" role="status"></p>
 <section class="race-finale" id="bingoFinale" aria-labelledby="bingoWinner" role="status" hidden><div id="bingoSparks" aria-hidden="true"></div><h2 id="bingoWinner"></h2><p id="bingoWinnerScore"></p></section>
 <form id="bingoSettings" class="utility-card bingo-settings-card" hidden><div class="bingo-settings">
 <div><label for="bingoMinutes">입력 제한시간 (분)</label><input class="field" id="bingoMinutes" type="number" min="1" max="5" value="5" required></div>
@@ -647,6 +649,7 @@ button,input,select,textarea{font-family:inherit}
 <button class="btn" type="button" id="bingoPassHost">방장 넘기기</button></div>
 <ul id="bingoPlayers" class="bingo-players"></ul>
 </section>
+<p id="bingoMessage" class="bingo-message" role="status"></p>
 <section class="utility-card bingo-fixed-card" aria-labelledby="bingoLogHeading"><h2 id="bingoLogHeading">호출 기록</h2>
 <div class="bingo-log"><table class="leave-table"><thead><tr><th scope="col">순서</th><th scope="col">호출자</th><th scope="col">단어</th><th scope="col">체크</th></tr></thead><tbody id="bingoLog"></tbody></table></div></section>
 </div></div>
@@ -3194,10 +3197,11 @@ function renderBingo(){
  const called=new Set(game.calls.map(call=>call.key));
  const score=me?analyzeBingo(me.board,called):null;
  get('bingoPhase').textContent={waiting:'대기',input:'입력 중',playing:'진행 중',finished:'종료'}[phase];
- get('bingoTopic').textContent=game.topic||'—';get('bingoTurn').textContent=current?.name||'—';
+ get('bingoTopic').textContent=game.topic||'—';get('bingoTopicCard').dataset.active=String(Boolean(game.topic)&&phase!=='waiting');
  const finale=get('bingoFinale'),finished=phase==='finished';
- get('bingoMessage').hidden=finished;
- get('bingoMessage').textContent={waiting:'2~8명이 참가한 뒤 방장이 게임을 시작합니다.',input:'주제에 맞는 단어로 내 빙고판을 채우세요.',playing:current?.name+'님 차례입니다.',finished:''}[phase];
+ const progress=get('bingoMessage');
+ progress.textContent={waiting:'2~8명이 참가하면 방장이 시작합니다.',input:'입력 중 · 주제에 맞는 단어를 채우세요.',playing:'현재 차례 · '+(current?.name??'—'),finished:'게임이 종료됐습니다.'}[phase];
+ progress.title=progress.textContent;
  if(finished){
   get('bingoWinner').textContent=(game.winners.length>1?'공동 우승 · ':'우승 · ')+game.winners.join(', ');
   const best=Math.max(...game.players.map(player=>player.lines));
