@@ -2030,7 +2030,7 @@ function leaveStatusLabel(status){return !status||status==='미제출'?'예정':
 function isUpcomingPlannedLeave(record,today,through){
  return leaveStatusLabel(record.status)==='예정'&&record.start>=today&&record.start<=through;
 }
-function countsAgainstAnnualLeave(record){return record.type!=='휴가'&&record.status!=='취소';}
+function countsAgainstAnnualLeave(record){return record.type!=='휴가'&&record.status==='제출완료';}
 function isHalfDayLeave(type){return type==='오전반차'||type==='오후반차';}
 function renderLeave(){
  const year=leaveYear();
