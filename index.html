@@ -422,6 +422,131 @@ button,input,select,textarea{font-family:inherit}
 .bingo-host-transfer .field{flex:1 1 120px;min-width:0;padding-block:5px}
 .bingo-host-transfer label{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .bingo-host-transfer .btn{white-space:nowrap}
+/* Monochrome test theme with a warm orange accent. */
+:root {
+  --paper: #f8f8f9;
+  --project-surface: #f8f8f9;
+  --surface: #fff;
+  --line: #e9e7e5;
+  --ink: #232225;
+  --muted: #625f62;
+  --accent: #bb431b;
+  --accent-hover: #9c3413;
+  --accent-soft: #fff1e9;
+  --card-shadow: 0 3px 12px #1a111008;
+  background: radial-gradient(ellipse at 24% 4%, #f0efee, #e1e0e0 76%);
+}
+.app {
+  --project-surface: var(--paper);
+  border-color: #fff;
+  border-radius: 26px;
+  box-shadow: 0 18px 52px #26212619;
+}
+.sidebar {
+  background: #151415;
+  color: #f3efed;
+  border-color: #232123;
+  border-radius: 22px;
+}
+.sidebar .brand {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 3px 22px;
+  font-size: 21px;
+  letter-spacing: .055em;
+  color: #fff;
+}
+.sidebar .brand::before {
+  content: "";
+  flex: 0 0 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: linear-gradient(#fff 0 0) 10px 10px / 5px 13px no-repeat,
+              linear-gradient(#fff 0 0) 18px 10px / 5px 9px no-repeat,
+              #bb431b;
+}
+.sidebar .demo-switch label, .sidebar h2 { color: #d7ceca; }
+.sidebar .demo-switch .field {
+  background: #242224;
+  border-color: #4a4446;
+  color-scheme: dark;
+  color: #fff;
+}
+.sidebar .project { border: 1px solid transparent; border-radius: 10px; }
+.sidebar .project:hover { background: #2b2728; }
+.sidebar .selected-project .current-project {
+  background: #39251f;
+  color: #ffd6c4;
+  border: 1px solid #72402e;
+  border-radius: 10px;
+  padding: 9px;
+}
+.selected-project::after { display: none; }
+.sidebar .menu-divider { background: #454044; }
+.sidebar .menu-graphic { color: #e6ddda; }
+.sidebar .current-project .menu-graphic { color: #ffad89; }
+.board-new { background: #ffd2b9; color: #762702; }
+.top .account { background: var(--accent-soft); color: #853619; }
+#studioView .top h1, #boardView .top h1, .studio-project-title,
+.studio-team summary, .studio-team-group > h2, .studio-metric strong { color: var(--ink); }
+.studio-ratio, .studio-owner .text-button, .text-button, a { color: #a73b17; }
+.studio-owner p, .studio-deadline-list p, .studio-team-name,
+.team-chat-meta, .team-chat-receipt, label, .filters label { color: var(--muted); }
+.btn, .field, .status-select.badge { border-color: #dfdcda; }
+.btn:not(:disabled):hover { background: var(--accent-soft); border-color: #e2ab93; }
+.btn.primary:not(:disabled):hover, .btn.primary:not(:disabled):active { background: var(--accent-hover); }
+.btn[aria-pressed=true] { background: var(--accent-soft); border-color: #d9a78f; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .work-content:focus-visible {
+  outline-color: #df642f;
+}
+.studio-progress, .utility-card, .table-wrap, .detail, .resource-card, .suggestion-card, .login {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--card-shadow);
+}
+.studio-track { background: #f5e4dc; }
+.studio-fill { background: linear-gradient(90deg, #bc451d, #e97848); }
+.studio-metric, .studio-owner { border-color: var(--line); }
+.studio-metric { background: #fbfaf9; color: var(--muted); }
+.studio-team, .studio-team-group + .studio-team-group { border-color: var(--line); }
+.overview .overview-notice, .overview .overview-memo {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.overview .overview-unread, .bingo-message, .race-round {
+  background: var(--accent-soft);
+  border-color: #f0d7ca;
+  color: #853619;
+}
+.tasks th, .leave-table th, .server-index-table th, .childcare-table .childcare-age-row th {
+  background: #f3f1f0;
+  border-color: var(--line);
+  color: #484144;
+}
+.tasks td:not(:last-child), .tasks th:not(:last-child) { border-inline-end-color: var(--line); }
+.tasks tr:nth-child(even):not([data-active=true]):not([data-completed=true]), .server-index-table tbody tr:nth-child(even) {
+  background: #fcfbfa;
+}
+.tasks tr[data-active=true]:not([data-completed=true]) { background: var(--accent-soft); }
+.field[readonly], .team-chat-log, .suggestion-comment, .childcare-count,
+.childcare-legal-grid > div, .bingo-summary > div {
+  background: #f7f6f5;
+  border-color: var(--line);
+}
+.childcare-legal-grid dd { color: var(--ink); }
+.childcare-capacity-total, .childcare-table tfoot { background: var(--accent-soft); }
+.team-chat-message[data-mine=true] { background: var(--accent-soft); }
+.message { --chat-message-bg: #f7f5f4; --chat-message-edge: #d6c7bf; }
+.chat-toast { background: #fffaf7; border-color: #edcdbd; color: var(--ink); }
+#bingoTopicCard[data-active=true] { background: var(--accent-soft); border-color: #e4a689; }
+#bingoTopicCard[data-active=true] #bingoTopic { color: #8f2c0d; }
+dialog::backdrop { background: #1a151875; }
+@media (max-width: 690px) {
+  .app { border-radius: 0; }
+  .sidebar { border-radius: 15px; }
+  .sidebar .brand { padding-bottom: 9px; }
+}
 </style>
 <aside class="chat-toast" id="chatToast" aria-label="새 채팅 알림" hidden>
 <div role="status" aria-live="polite"><strong>새 업무 채팅</strong><p id="chatToastSummary"></p></div>
