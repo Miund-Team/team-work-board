@@ -2,6 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <title>PROJECT · 업무 보드</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous">
 <style>
@@ -381,6 +382,23 @@ button,input,select,textarea{font-family:inherit}
 .team-chat-meta .chat-compact-actions{margin-block-start:0;margin-inline-start:auto}
 
 .team-chat-older{margin-bottom:9px}
+#calendarView .top h1 { text-align: left; }
+.calendar-layout { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(230px,1fr); gap: 14px; margin-top: 14px; }
+.calendar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; text-align: center; }
+.calendar-weekdays { font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.calendar-day { min-width: 0; min-height: 43px; padding: 4px 0; border: 1px solid transparent; border-radius: 8px; background: #f2f7f2; }
+.calendar-day[aria-pressed="true"] { color: var(--accent); border-color: #a1c3af; background: var(--accent-soft); font-weight: 750; }
+.calendar-dot { display: block; width: 5px; height: 5px; margin: 3px auto 0; border-radius: 50%; background: var(--accent); }
+.calendar-date { display: block; }
+.calendar-agenda { list-style: none; padding: 0; margin: 8px 0 0; }
+.calendar-agenda li { border-bottom: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; }
+.calendar-agenda p { margin-top: 4px; }
+@media(max-width:850px) { .calendar-layout { grid-template-columns: 1fr; } }
+
+.theme-switch { margin-top: 14px; }
+.theme-switch label { font-size: 13px; font-weight: 700; margin: 0 0 5px; color: var(--muted); }
+.theme-switch .field { background: #fff; color: var(--ink); }
 #serverIndexView .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #serverIndexView .top h1{text-align:left}
 .server-index-filters{margin-top:10px}
@@ -437,7 +455,8 @@ button,input,select,textarea{font-family:inherit}
 .bingo-host-transfer .field{flex:1 1 120px;min-width:0;padding-block:5px}
 .bingo-host-transfer label{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .bingo-host-transfer .btn{white-space:nowrap}
-/* Monochrome test theme with a warm orange accent. */
+</style>
+<style id="themeOrange">/* Monochrome test theme with a warm orange accent. */
 :root {
   --paper: #f8f8f9;
   --project-surface: #f8f8f9;
@@ -562,7 +581,137 @@ dialog::backdrop { background: #1a151875; }
   .sidebar { border-radius: 15px; }
   .sidebar .brand { padding-bottom: 9px; }
 }
-
+</style>
+<style id="themeGreen" media="not all">/* Forest green and sage test theme. */
+:root {
+  --paper: #f6f8f5;
+  --project-surface: #f6f8f5;
+  --surface: #fff;
+  --line: #dfe7df;
+  --ink: #22342b;
+  --muted: #51665a;
+  --accent: #24664e;
+  --accent-hover: #19523e;
+  --accent-soft: #e9f3ec;
+  --card-shadow: 0 3px 12px #1d42240a;
+  background: radial-gradient(ellipse at 24% 4%, #eef4ec, #dce7dd 76%);
+}
+.app {
+  --project-surface: var(--paper);
+  border-color: #fff;
+  border-radius: 26px;
+  box-shadow: 0 18px 52px #183d2619;
+}
+.sidebar {
+  background: #19372e;
+  color: #f1f7f1;
+  border-color: #28473b;
+  border-radius: 22px;
+}
+.sidebar .brand {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 3px 22px;
+  font-size: 21px;
+  letter-spacing: .055em;
+  color: #fff;
+}
+.sidebar .brand::before {
+  content: "";
+  flex: 0 0 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: linear-gradient(#fff 0 0) 10px 10px / 5px 13px no-repeat,
+              linear-gradient(#fff 0 0) 18px 10px / 5px 9px no-repeat,
+              #488d68;
+}
+.sidebar .demo-switch label, .sidebar h2 { color: #c7d9cc; }
+.sidebar .demo-switch .field {
+  background: #244539;
+  border-color: #527768;
+  color-scheme: dark;
+  color: #fff;
+}
+.sidebar .project { border: 1px solid transparent; border-radius: 10px; }
+.sidebar .project:hover { background: #284a3c; }
+.sidebar .selected-project .current-project {
+  background: #315447;
+  color: #edf7ed;
+  border: 1px solid #719986;
+  border-radius: 10px;
+  padding: 9px;
+}
+.selected-project::after { display: none; }
+.sidebar .menu-divider { background: #436457; }
+.sidebar .menu-graphic { color: #d6e5d9; }
+.sidebar .current-project .menu-graphic { color: #a9dfbb; }
+.board-new { background: #d8efda; color: #25533c; }
+.top .account { background: var(--accent-soft); color: #2b5e47; }
+#studioView .top h1, #boardView .top h1, .studio-project-title,
+.studio-team summary, .studio-team-group > h2, .studio-metric strong { color: var(--ink); }
+.studio-ratio, .studio-owner .text-button, .text-button, a { color: #22634a; }
+.studio-owner p, .studio-deadline-list p, .studio-team-name,
+.team-chat-meta, .team-chat-receipt, label, .filters label { color: var(--muted); }
+.btn, .field, .status-select.badge { border-color: #d8e5dc; }
+.btn:not(:disabled):hover { background: var(--accent-soft); border-color: #aacabb; }
+.btn.primary:not(:disabled):hover, .btn.primary:not(:disabled):active { background: var(--accent-hover); }
+.btn[aria-pressed=true] { background: var(--accent-soft); border-color: #a1c3af; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .work-content:focus-visible {
+  outline-color: #438862;
+}
+.studio-progress, .utility-card, .table-wrap, .detail, .resource-card, .suggestion-card, .login {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--card-shadow);
+}
+.studio-track { background: #e0eee4; }
+.studio-fill { background: linear-gradient(90deg, #2a7257, #69aa82); }
+.studio-metric, .studio-owner { border-color: var(--line); }
+.studio-metric { background: #f8faf7; color: var(--muted); }
+.studio-team, .studio-team-group + .studio-team-group { border-color: var(--line); }
+.overview .overview-notice, .overview .overview-memo {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.overview .overview-unread, .bingo-message, .race-round {
+  background: var(--accent-soft);
+  border-color: #d4e6da;
+  color: #2b5e47;
+}
+.tasks th, .leave-table th, .server-index-table th, .childcare-table .childcare-age-row th {
+  background: #edf3ee;
+  border-color: var(--line);
+  color: #3c5347;
+}
+.tasks td:not(:last-child), .tasks th:not(:last-child) { border-inline-end-color: var(--line); }
+.tasks tr:nth-child(even):not([data-active=true]):not([data-completed=true]), .server-index-table tbody tr:nth-child(even) {
+  background: #fafcf9;
+}
+.tasks tr[data-active=true]:not([data-completed=true]) { background: var(--accent-soft); }
+.field[readonly], .team-chat-log, .suggestion-comment, .childcare-count,
+.childcare-legal-grid > div, .bingo-summary > div {
+  background: #f2f7f2;
+  border-color: var(--line);
+}
+.childcare-legal-grid dd { color: var(--ink); }
+.childcare-capacity-total, .childcare-table tfoot { background: var(--accent-soft); }
+.team-chat-message[data-mine=true] { background: var(--accent-soft); }
+.message { --chat-message-bg: #f2f7f2; --chat-message-edge: #bed7c6; }
+.chat-toast { background: #f4faf5; border-color: #bddcc7; color: var(--ink); }
+#bingoTopicCard[data-active=true] { background: var(--accent-soft); border-color: #a9ceb6; }
+#bingoTopicCard[data-active=true] #bingoTopic { color: #224f3a; }
+dialog::backdrop { background: #183c2c75; }
+@media (max-width: 690px) {
+  .app { border-radius: 0; }
+  .sidebar { border-radius: 15px; }
+  .sidebar .brand { padding-bottom: 9px; }
+}
+</style>
+<style>
+.theme-switch { margin-top: 14px; }
+.theme-switch label { font-size: 13px; font-weight: 700; margin: 0 0 5px; color: var(--muted); }
+.theme-switch .field { background: #fff; color: var(--ink); }
 /* Task chat identifies each author by a dot next to the nickname. */
 .task-chat .messages, .race-chat-log, .task-chat .message, .race-chat-log .message { background: #fff; }
 .task-chat .message, .race-chat-log .message { border: 1px solid var(--line); }
@@ -670,6 +819,32 @@ dialog::backdrop { background: #1a151875; }
 <header class="top"><h1>건의사항</h1><div class="actions"><button class="btn primary" id="suggestionAdd" type="button">건의사항 작성</button></div></header>
 <section class="suggestions-list" id="suggestionsList" aria-label="건의사항 목록"></section>
 <p class="feedback" id="suggestionsFeedback" role="status"></p>
+</main>
+<main id="calendarView" aria-labelledby="calendarHeading" hidden>
+ <header class="top"><h1 id="calendarHeading">구글 캘린더</h1></header>
+ <div class="actions">
+  <button class="btn primary" id="calendarConnect" type="button">내 Google 캘린더 연결</button>
+  <button class="btn" id="calendarDisconnect" type="button" hidden>연결 해제</button>
+ </div>
+ <p class="muted" id="calendarConnectionStatus" role="status">개인 캘린더 미연결</p>
+ <div class="calendar-layout">
+  <section class="utility-card" aria-labelledby="calendarMonth">
+   <div class="calendar-toolbar">
+    <h2 id="calendarMonth" aria-live="polite"></h2>
+    <div class="actions">
+     <button class="btn" id="calendarPrevious" type="button" aria-label="이전 달">‹</button>
+     <button class="btn" id="calendarToday" type="button">오늘</button>
+     <button class="btn" id="calendarNext" type="button" aria-label="다음 달">›</button>
+    </div>
+   </div>
+   <div class="calendar-weekdays" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+   <div class="calendar-days" id="calendarDays" role="group" aria-label="날짜 선택"></div>
+  </section>
+  <section class="utility-card" aria-labelledby="calendarAgendaHeading">
+   <h2 id="calendarAgendaHeading" aria-live="polite"></h2>
+   <ul class="calendar-agenda" id="calendarAgenda"></ul>
+  </section>
+ </div>
 </main>
 <main id="serverIndexView" aria-labelledby="serverIndexHeading" hidden>
 <header class="top"><div><h1 id="serverIndexHeading">SD4.INDEX</h1></div></header>
@@ -902,6 +1077,7 @@ dialog::backdrop { background: #1a151875; }
 <dialog id="nicknameDialog" aria-labelledby="nicknameHeading">
 <form id="nicknameForm"><h2 id="nicknameHeading">닉네임 설정</h2>
 <label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
+<div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기존 · 검정 / 주황</option><option value="green">숲색 / 세이지</option></select></div>
 <p class="feedback" id="nicknameError" role="status"></p>
 <div class="actions"><button class="btn" id="nicknameCancel" type="button">취소</button><button class="btn primary" id="nicknameSave">저장</button></div>
 </form></dialog>
@@ -957,6 +1133,7 @@ let projectNotices={},projectMemos={};
 let sidebarOrder=[],suggestions=[],resources=[],activePage='projects',boardAlerts={};
 const boardPages=[
  {key:'teamChat',label:'팀 채팅방',icon:['M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 3v-3H3V7a2 2 0 0 1 2-2z','M7 9h10m-10 4h7']},
+ {key:'calendar',label:'구글 캘린더',icon:['M5 5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2']},
  {key:'leave',label:'연차계획',icon:['M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2']},
  {key:'suggestions',label:'건의사항',icon:['M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z','M8 9h8m-8 4h5']},
  {key:'serverIndex',label:'SD4.INDEX',icon:['M3 6h7l2 2h9v11H3z','M8 12h8m-8 3h5']},
@@ -1078,6 +1255,7 @@ function clearSession(){
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
  get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
+ resetPersonalCalendar();get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','teamChatEditDialog','studioProgressDialog'])if(get(id).open)get(id).close();
 }
@@ -1301,6 +1479,8 @@ function showPage(page){
  if(page==='studioAll')void renderAllTeams();
  get('teamChatView').hidden=page!=='teamChat';
  if(page==='teamChat'){renderTeamChat(true);void refreshTeamChat();}
+ get('calendarView').hidden=page!=='calendar';
+ if(page==='calendar')renderCalendarBoard();
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
@@ -3571,6 +3751,179 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refre
 setInterval(renderBingo,350);
 setInterval(()=>void refreshBingo(),1800);
 
+
+const calendarKoreaDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+const calendarDayLabel=new Intl.DateTimeFormat('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'long'});
+function calendarToday(){
+ const parts=Object.fromEntries(calendarKoreaDate.formatToParts().map(({type,value})=>[type,value]));
+ return new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day)));
+}
+let calendarSelected=calendarToday();
+// Public Google OAuth web client ID for this GitHub Pages origin. Never enter a client secret.
+const calendarClientId='';
+const calendarReadScope='https://www.googleapis.com/auth/calendar.events.readonly';
+let calendarAccessToken='',calendarGoogleEvents=[],calendarRequest=0,calendarFetchController=null;
+function calendarEventDates(event){
+ const seoulDate=value=>{
+  const parts=Object.fromEntries(calendarKoreaDate.formatToParts(new Date(value)).map(({type,value})=>[type,value]));
+  return parts.year+'-'+parts.month+'-'+parts.day;
+ };
+ const first=event.start.date??seoulDate(event.start.dateTime);
+ const last=event.end.date??seoulDate(Date.parse(event.end.dateTime)-1);
+ return {first,last,exclusive:Boolean(event.end.date)};
+}
+function calendarEventsOn(key){
+ if(!calendarAccessToken)return [];
+ return calendarGoogleEvents.filter(event=>{
+  const {first,last,exclusive}=calendarEventDates(event);
+  return first<=key&&(exclusive?key<last:key<=last);
+ });
+}
+const calendarSeoulTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function calendarEventTime(event){
+ if(!event.start)return event.time;
+ if(event.start.date)return '종일';
+ return calendarSeoulTime.format(new Date(event.start.dateTime))+'–'+calendarSeoulTime.format(new Date(event.end.dateTime));
+}
+function resetPersonalCalendar(){
+ calendarRequest++;
+ calendarFetchController?.abort();calendarFetchController=null;
+ calendarAccessToken='';calendarGoogleEvents=[];
+ get('calendarConnect').hidden=false;
+ get('calendarDisconnect').hidden=true;
+ get('calendarConnectionStatus').textContent='개인 캘린더 미연결';
+}
+async function loadPersonalCalendarMonth(){
+ if(!calendarAccessToken)return;
+ calendarFetchController?.abort();
+ const controller=new AbortController(),request=++calendarRequest,token=calendarAccessToken;
+ calendarFetchController=controller;
+ const year=calendarSelected.getUTCFullYear(),month=calendarSelected.getUTCMonth();
+ const boundary=offset=>new Date(Date.UTC(year,month+offset,1,-9)).toISOString();
+ const params=new URLSearchParams({
+  timeMin:boundary(0),timeMax:boundary(1),singleEvents:'true',orderBy:'startTime',
+  timeZone:'Asia/Seoul',maxResults:'250',
+  fields:'nextPageToken,items(summary,location,start,end,status)'
+ });
+ calendarGoogleEvents=[];renderCalendarBoard();
+ const status=get('calendarConnectionStatus');
+ status.textContent='내 Google 캘린더 일정을 불러오는 중…';
+ const events=[];
+ try{
+  do{
+   const response=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params,{
+    headers:{Authorization:'Bearer '+token},signal:controller.signal
+   });
+   if(request!==calendarRequest)return;
+   if(response.status===401){
+    resetPersonalCalendar();
+    status.textContent='Google 연결이 만료되었습니다. 다시 연결하세요.';
+    renderCalendarBoard();return;
+   }
+   if(!response.ok)throw Error('calendar-read-failed');
+   const payload=await response.json();
+   if(request!==calendarRequest)return;
+   events.push(...(payload.items??[]).filter(event=>event.status!=='cancelled'&&
+    (event.start?.date||event.start?.dateTime)&&(event.end?.date||event.end?.dateTime)));
+   if(payload.nextPageToken)params.set('pageToken',payload.nextPageToken);else params.delete('pageToken');
+  }while(params.has('pageToken'));
+  calendarGoogleEvents=events;
+  status.textContent='내 Google 기본 캘린더 · 읽기 전용';
+  renderCalendarBoard();
+ }catch(error){
+  if(request===calendarRequest&&error.name!=='AbortError')status.textContent='일정을 불러오지 못했습니다. Calendar API 설정을 확인하거나 다시 연결하세요.';
+ }
+}
+get('calendarConnect').onclick=()=>{
+ const status=get('calendarConnectionStatus'),clientId=calendarClientId;
+ if(location.protocol==='file:'){
+  status.textContent='실제 연결은 등록된 웹 주소에서 실행하세요. ';return;
+ }
+ if(!/^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(clientId)){
+  status.textContent='Google OAuth 설정이 필요합니다. 관리자에게 문의하세요.';return;
+ }
+ const oauth=globalThis.google?.accounts?.oauth2;
+ if(!oauth){status.textContent='Google 연결 기능을 불러오지 못했습니다. 페이지를 다시 열어 주세요.';return;}
+ const viewer=user?.id,request=++calendarRequest;
+ const isCurrent=()=>request===calendarRequest&&Boolean(viewer)&&user?.id===viewer;
+ oauth.initTokenClient({
+  client_id:clientId,scope:calendarReadScope,include_granted_scopes:false,
+  callback:response=>{
+   if(!isCurrent())return;
+   if(!response.access_token||!oauth.hasGrantedAllScopes(response,calendarReadScope)){
+    status.textContent='일정을 읽을 수 있는 권한을 승인해 주세요.';return;
+   }
+   calendarAccessToken=response.access_token;
+   get('calendarConnect').hidden=true;get('calendarDisconnect').hidden=false;
+   void loadPersonalCalendarMonth();
+  },
+  error_callback:()=>{if(isCurrent())status.textContent='Google 연결 창이 닫혔거나 열리지 않았습니다. 다시 연결하세요.';}
+ }).requestAccessToken({prompt:''});
+};
+get('calendarDisconnect').onclick=()=>{resetPersonalCalendar();renderCalendarBoard();};
+function renderCalendarBoard(focusSelected=false){
+ const year=calendarSelected.getUTCFullYear(),month=calendarSelected.getUTCMonth();
+ const selectedKey=calendarSelected.toISOString().slice(0,10),todayKey=calendarToday().toISOString().slice(0,10);
+ const firstWeekday=new Date(Date.UTC(year,month,1)).getUTCDay();
+ const count=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+ get('calendarMonth').textContent=year+'년 '+(month+1)+'월';
+ const days=get('calendarDays');
+ days.replaceChildren(...Array.from({length:firstWeekday},()=>el('span')));
+ let selectedButton;
+ for(let day=1;day<=count;day++){
+  const date=new Date(Date.UTC(year,month,day)),key=date.toISOString().slice(0,10);
+  const events=calendarEventsOn(key);
+  const button=el('button','','calendar-day');
+  button.type='button';
+  button.setAttribute('aria-pressed',String(key===selectedKey));
+  button.setAttribute('aria-label',calendarDayLabel.format(date)+(events.length?', 일정 '+events.length+'건':''));
+  if(key===todayKey)button.setAttribute('aria-current','date');
+  button.append(el('span',String(day),'calendar-date'));
+  if(events.length){const dot=el('span','','calendar-dot');dot.setAttribute('aria-hidden','true');button.append(dot);}
+  if(key===selectedKey)selectedButton=button;
+  button.onclick=()=>{calendarSelected=date;renderCalendarBoard(true);};
+  days.append(button);
+ }
+ if(focusSelected)selectedButton?.focus();
+ get('calendarAgendaHeading').textContent=calendarDayLabel.format(calendarSelected)+' 일정';
+ const rows=calendarEventsOn(selectedKey).map(event=>{
+  const row=el('li');
+  const place=event.location??event.place;
+  row.append(el('strong',event.summary??event.title??'제목 없음'),el('p',calendarEventTime(event)+(place?' · '+place:''),'muted'));
+  return row;
+ });
+ get('calendarAgenda').replaceChildren(...(rows.length?rows:[el('li',calendarAccessToken?'등록된 일정이 없습니다.':'Google 캘린더를 연결하면 일정을 볼 수 있습니다.','muted')]));
+}
+function changeCalendarMonth(offset){
+ calendarSelected=new Date(Date.UTC(calendarSelected.getUTCFullYear(),calendarSelected.getUTCMonth()+offset,1));
+ renderCalendarBoard();void loadPersonalCalendarMonth();
+}
+get('calendarPrevious').onclick=()=>changeCalendarMonth(-1);
+get('calendarNext').onclick=()=>changeCalendarMonth(1);
+get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalendarBoard();void loadPersonalCalendarMonth();};
+
+(() => {
+ const key='project-studio-color-theme';
+ const orange=document.getElementById('themeOrange');
+ const green=document.getElementById('themeGreen');
+ const selector=document.getElementById('themePreference');
+ const apply=value=>{
+  orange.media=value==='orange'?'all':'not all';
+  green.media=value==='green'?'all':'not all';
+  selector.value=value;
+ };
+ let stored='orange';
+ try{
+  const value=localStorage.getItem(key);
+  if(['orange','green'].includes(value))stored=value;
+ }catch{}
+ apply(stored);
+ selector.addEventListener('change',()=>{
+  const value=selector.value;
+  apply(value);
+  try{localStorage.setItem(key,value);}catch{}
+ });
+})();
 
 void init();
 </script>
