@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+<meta name="referrer" content="no-referrer">
 <title>PROJECT · 업무 보드</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous">
 <style>
@@ -1524,6 +1524,21 @@ const filterKeys=['stage','category','owner','status'];
 const fields=['project','stage','category','owner','description','due','priority','status'];
 const settingsKinds={project:'프로젝트',stage:'설계 단계',category:'업무 구분',owner:'담당자',status:'진행상태'};
 const maxLengths={project:70,stage:45,category:45,owner:60,status:45};
+const calendarPendingKey='team-work-board:calendar-oauth-pending';
+function takeCalendarOAuthCallback(){
+ const url=new URL(location.href),state=url.searchParams.get('state');
+ if(!state?.startsWith('calendar.'))return null;
+ const code=url.searchParams.get('code');
+ for(const name of ['code','state','scope','authuser','prompt','error','error_description','hd'])url.searchParams.delete(name);
+ history.replaceState(null,'',url.href);
+ let pending;
+ try{
+  pending=JSON.parse(sessionStorage.getItem(calendarPendingKey)??'null');
+  sessionStorage.removeItem(calendarPendingKey);
+ }catch{}
+ return code&&pending?.state===state&&Date.now()-pending.createdAt<600000?{...pending,code}:{failed:true};
+}
+const calendarOAuthCallback=takeCalendarOAuthCallback();
 const client=globalThis.supabase?.createClient(
  'https://pqzszfrkzttbjrapfhzn.supabase.co',
  'sb_publishable_AKZuWx7mytGLbEREXQOrPw_7RMyV9ma'
@@ -1650,7 +1665,7 @@ async function save(chatChange=null){
   if(pending)void refresh();
  }
 }
-function clearSession({preserveCalendar=false}={}){
+function clearSession(){
  studioProgressValues=new Map();studioProgressProject=null;
  resetServerIndexSession();
  resetTeamChatSession();
@@ -1663,14 +1678,14 @@ function clearSession({preserveCalendar=false}={}){
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
  get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
- resetPersonalCalendar(!preserveCalendar);get('calendarView').hidden=true;
+ resetPersonalCalendar();get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','teamChatEditDialog','studioProgressDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
  if(user?.id===session.user.id&&!get('app').hidden)return;
- clearSession({preserveCalendar:!user});user=session.user;
+ clearSession();user=session.user;
  const {data,error}=await client.from('work_board_members').select('role,team_id').eq('user_id',user.id).maybeSingle();
  if(error||!data)throw new Error('등록된 팀원만 접속할 수 있습니다. 관리자에게 팀원 등록을 요청하세요.');
  role=data.role;teamId=data.team_id;
@@ -1774,6 +1789,15 @@ async function init(){
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
   await enterBoard(data.session);
+  if(calendarOAuthCallback&&user&&role){
+   calendarOAuthHandling=true;
+   showPage('calendar');
+   try{
+    if(calendarOAuthCallback.userId===user.id){
+     await syncPersonalCalendar('connect',{code:calendarOAuthCallback.code,verifier:calendarOAuthCallback.verifier});
+    }else get('calendarConnectionStatus').textContent='Google 연결이 취소되었거나 만료되었습니다. 다시 연결하세요.';
+   }finally{calendarOAuthHandling=false;}
+  }
  }catch(error){await client.auth.signOut({scope:'local'});clearSession();get('authNotice').textContent=error.message;}
 }
 setInterval(()=>void refresh(),4000);
@@ -1893,8 +1917,8 @@ function showPage(page){
  if(page==='teamChat'){renderTeamChat(true);void refreshTeamChat();}
  get('calendarView').hidden=page!=='calendar';
  if(page==='calendar'){
-  if(!calendarAccessToken&&restorePersonalCalendar())void loadPersonalCalendarMonth();
-  else renderCalendarBoard();
+  renderCalendarBoard();
+  if(!calendarOAuthHandling&&(!calendarConnectionChecked||calendarAccessToken))void syncPersonalCalendar();
  }
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
@@ -4254,9 +4278,9 @@ let calendarSelected=calendarToday();
 const calendarClientId='137708217186-hoea9fmudtq7umaffhk8k8u04tja1rpr.apps.googleusercontent.com';
 const calendarReadScope='https://www.googleapis.com/auth/calendar.events.readonly';
 const calendarListReadScope='https://www.googleapis.com/auth/calendar.calendarlist.readonly';
-const calendarSessionKey='team-work-board:google-calendar-session';
+const calendarRedirectUri='https://miund-team.github.io/team-work-board/';
 let calendarAccessToken='',calendarGoogleEvents=[],calendarRequest=0,calendarFetchController=null;
-let calendarExpiresAt=0,calendarExpiryTimer=null;
+let calendarExpiresAt=0,calendarConnectionChecked=false,calendarConnectionBusy=false,calendarConnectionGeneration=0;
 function calendarEventDates(event){
  const seoulDate=value=>{
   const parts=Object.fromEntries(calendarKoreaDate.formatToParts(new Date(value)).map(({type,value})=>[type,value]));
@@ -4279,48 +4303,48 @@ function calendarEventTime(event){
  if(event.start.date)return '종일';
  return calendarSeoulTime.format(new Date(event.start.dateTime))+'–'+calendarSeoulTime.format(new Date(event.end.dateTime));
 }
-function expirePersonalCalendar(){
- resetPersonalCalendar();
- get('calendarConnectionStatus').textContent='Google 연결이 만료되었습니다. 다시 연결하세요.';
- if(activePage==='calendar')renderCalendarBoard();
-}
-function usePersonalCalendarToken(token,expiresAt){
- calendarAccessToken=token;calendarExpiresAt=expiresAt;
- clearTimeout(calendarExpiryTimer);
- const remaining=expiresAt-Date.now();
- if(Number.isFinite(expiresAt)&&remaining>0)calendarExpiryTimer=setTimeout(expirePersonalCalendar,remaining);
- get('calendarConnect').hidden=true;get('calendarDisconnect').hidden=false;
-}
-function rememberPersonalCalendar(token,expiresIn){
- const lifetime=Number(expiresIn);
- const expiresAt=Number.isFinite(lifetime)&&lifetime>0?Date.now()+lifetime*1000:0;
- usePersonalCalendarToken(token,expiresAt);
- if(!expiresAt||!user?.id)return;
- try{sessionStorage.setItem(calendarSessionKey,JSON.stringify({userId:user.id,clientId:calendarClientId,token,expiresAt}));}catch{}
-}
-function restorePersonalCalendar(){
- if(!user?.id||!role)return false;
- let saved;
- try{saved=JSON.parse(sessionStorage.getItem(calendarSessionKey)??'null');}catch{
-  resetPersonalCalendar();return false;
- }
- if(!saved)return false;
- if(saved.userId!==user.id||saved.clientId!==calendarClientId||typeof saved.token!=='string'||!saved.token||
-    !Number.isFinite(saved.expiresAt)||saved.expiresAt<=Date.now()){
-  resetPersonalCalendar();return false;
- }
- usePersonalCalendarToken(saved.token,saved.expiresAt);
- return true;
-}
-function resetPersonalCalendar(forgetStored=true){
- clearTimeout(calendarExpiryTimer);calendarExpiryTimer=null;calendarExpiresAt=0;
- if(forgetStored){try{sessionStorage.removeItem(calendarSessionKey);}catch{}}
- calendarRequest++;
+function resetPersonalCalendar(){
+ calendarRequest++;calendarConnectionGeneration++;
  calendarFetchController?.abort();calendarFetchController=null;
- calendarAccessToken='';calendarGoogleEvents=[];
- get('calendarConnect').hidden=false;
- get('calendarDisconnect').hidden=true;
+ calendarAccessToken='';calendarExpiresAt=0;calendarGoogleEvents=[];
+ calendarConnectionChecked=false;calendarConnectionBusy=false;
+ get('calendarConnect').hidden=false;get('calendarConnect').disabled=false;
+ get('calendarDisconnect').hidden=true;get('calendarDisconnect').disabled=false;
  get('calendarConnectionStatus').textContent='개인 캘린더 미연결';
+ try{sessionStorage.removeItem('team-work-board:google-calendar-session');}catch{}
+}
+async function syncPersonalCalendar(action='token',details={}){
+ if(!user?.id||calendarConnectionBusy)return;
+ if(action==='token'&&calendarAccessToken&&calendarExpiresAt>Date.now()+30000){
+  await loadPersonalCalendarMonth();return;
+ }
+ const generation=calendarConnectionGeneration,viewer=user.id;
+ const current=()=>generation===calendarConnectionGeneration&&user?.id===viewer;
+ calendarConnectionBusy=true;
+ const status=get('calendarConnectionStatus'),connect=get('calendarConnect'),disconnect=get('calendarDisconnect');
+ connect.disabled=true;disconnect.disabled=true;
+ status.textContent=action==='disconnect'?'연결을 해제하는 중…':'Google 캘린더 연결을 확인하는 중…';
+ try{
+  const {data,error}=await client.functions.invoke('google-calendar-session',{body:{action,...details}});
+  if(!current())return;
+  if(error||!data)throw Error('calendar-service');
+  if(!data.connected){
+   resetPersonalCalendar();calendarConnectionChecked=true;
+   if(data.reconnect)status.textContent='Google 연결이 만료되었습니다. 다시 연결하세요.';
+   renderCalendarBoard();return;
+  }
+  if(typeof data.accessToken!=='string'||!Number.isFinite(data.expiresIn)||data.expiresIn<=0)throw Error('invalid-response');
+  calendarAccessToken=data.accessToken;calendarExpiresAt=Date.now()+data.expiresIn*1000;
+  calendarConnectionChecked=true;
+  connect.hidden=true;disconnect.hidden=false;
+  await loadPersonalCalendarMonth();
+ }catch{
+  if(current())status.textContent=action==='disconnect'?'연결을 해제하지 못했습니다. 다시 시도해 주세요.':
+   action==='connect'?'Google 연결을 저장하지 못했습니다. 권한과 서버 설정을 확인한 뒤 다시 연결하세요.':
+   '저장된 Google 연결을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+ }finally{
+  if(current()){calendarConnectionBusy=false;connect.disabled=false;disconnect.disabled=false;}
+ }
 }
 async function readGoogleCalendarPages(path,query,token,signal){
  const params=new URLSearchParams(query),items=[];
@@ -4337,7 +4361,7 @@ async function readGoogleCalendarPages(path,query,token,signal){
 }
 async function loadPersonalCalendarMonth(){
  if(!calendarAccessToken)return;
- if(calendarExpiresAt&&calendarExpiresAt<=Date.now()){expirePersonalCalendar();return;}
+ if(calendarExpiresAt<=Date.now())return;
  calendarFetchController?.abort();
  const controller=new AbortController(),request=++calendarRequest,token=calendarAccessToken;
  calendarFetchController=controller;
@@ -4380,32 +4404,36 @@ async function loadPersonalCalendarMonth(){
    '일정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
  }
 }
-get('calendarConnect').onclick=()=>{
- const status=get('calendarConnectionStatus'),clientId=calendarClientId;
- if(location.protocol==='file:'){
-  status.textContent='실제 연결은 등록된 웹 주소에서 실행하세요. ';return;
+function calendarBase64Url(bytes){
+ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+let calendarOAuthHandling=false;
+get('calendarConnect').onclick=async()=>{
+ if(!user||calendarConnectionBusy)return;
+ const status=get('calendarConnectionStatus');
+ if(location.origin!==new URL(calendarRedirectUri).origin){
+  status.textContent='등록된 GitHub Pages 주소에서 연결해 주세요.';return;
  }
- if(!/^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(clientId)){
-  status.textContent='Google OAuth 설정이 필요합니다. 관리자에게 문의하세요.';return;
+ const viewer=user.id,connect=get('calendarConnect');
+ connect.disabled=true;
+ try{
+  const verifier=calendarBase64Url(crypto.getRandomValues(new Uint8Array(48)));
+  const state='calendar.'+calendarBase64Url(crypto.getRandomValues(new Uint8Array(24)));
+  const challenge=calendarBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+  if(user?.id!==viewer)return;
+  sessionStorage.setItem(calendarPendingKey,JSON.stringify({state,verifier,userId:viewer,createdAt:Date.now()}));
+  const url=new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  url.search=new URLSearchParams({
+   client_id:calendarClientId,redirect_uri:calendarRedirectUri,response_type:'code',
+   scope:[calendarReadScope,calendarListReadScope].join(' '),access_type:'offline',prompt:'select_account consent',
+   state,code_challenge:challenge,code_challenge_method:'S256'
+  });
+  location.assign(url.href);
+ }catch{
+  connect.disabled=false;status.textContent='Google 연결을 시작하지 못했습니다. 브라우저 저장소 설정을 확인해 주세요.';
  }
- const oauth=globalThis.google?.accounts?.oauth2;
- if(!oauth){status.textContent='Google 연결 기능을 불러오지 못했습니다. 페이지를 다시 열어 주세요.';return;}
- const viewer=user?.id,request=++calendarRequest;
- const isCurrent=()=>request===calendarRequest&&Boolean(viewer)&&user?.id===viewer;
- oauth.initTokenClient({
-  client_id:clientId,scope:[calendarReadScope,calendarListReadScope].join(' '),include_granted_scopes:false,
-  callback:response=>{
-   if(!isCurrent())return;
-   if(!response.access_token||!oauth.hasGrantedAllScopes(response,calendarReadScope,calendarListReadScope)){
-    status.textContent='일정을 읽을 수 있는 권한을 승인해 주세요.';return;
-   }
-   rememberPersonalCalendar(response.access_token,response.expires_in);
-   void loadPersonalCalendarMonth();
-  },
-  error_callback:()=>{if(isCurrent())status.textContent='Google 연결 창이 닫혔거나 열리지 않았습니다. 다시 연결하세요.';}
- }).requestAccessToken({prompt:''});
 };
-get('calendarDisconnect').onclick=()=>{resetPersonalCalendar();renderCalendarBoard();};
+get('calendarDisconnect').onclick=()=>void syncPersonalCalendar('disconnect');
 function renderCalendarBoard(focusSelected=false){
  const year=calendarSelected.getUTCFullYear(),month=calendarSelected.getUTCMonth();
  const selectedKey=calendarSelected.toISOString().slice(0,10),todayKey=calendarToday().toISOString().slice(0,10);
@@ -4460,11 +4488,11 @@ function renderCalendarBoard(focusSelected=false){
 }
 function changeCalendarMonth(offset){
  calendarSelected=new Date(Date.UTC(calendarSelected.getUTCFullYear(),calendarSelected.getUTCMonth()+offset,1));
- renderCalendarBoard();void loadPersonalCalendarMonth();
+ renderCalendarBoard();void syncPersonalCalendar();
 }
 get('calendarPrevious').onclick=()=>changeCalendarMonth(-1);
 get('calendarNext').onclick=()=>changeCalendarMonth(1);
-get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalendarBoard();void loadPersonalCalendarMonth();};
+get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalendarBoard();void syncPersonalCalendar();};
 
 (() => {
  const key='project-studio-color-theme';
