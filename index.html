@@ -1637,7 +1637,7 @@ async function save(chatChange=null){
   if(pending)void refresh();
  }
 }
-function clearSession(){
+function clearSession({preserveCalendar=false}={}){
  studioProgressValues=new Map();studioProgressProject=null;
  resetServerIndexSession();
  resetTeamChatSession();
@@ -1649,14 +1649,14 @@ function clearSession(){
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
  get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
- resetPersonalCalendar();get('calendarView').hidden=true;
+ resetPersonalCalendar(!preserveCalendar);get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','teamChatEditDialog','studioProgressDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
  if(user?.id===session.user.id&&!get('app').hidden)return;
- clearSession();user=session.user;
+ clearSession({preserveCalendar:!user});user=session.user;
  const {data,error}=await client.from('work_board_members').select('role,team_id').eq('user_id',user.id).maybeSingle();
  if(error||!data)throw new Error('등록된 팀원만 접속할 수 있습니다. 관리자에게 팀원 등록을 요청하세요.');
  role=data.role;teamId=data.team_id;
@@ -1877,7 +1877,10 @@ function showPage(page){
  get('teamChatView').hidden=page!=='teamChat';
  if(page==='teamChat'){renderTeamChat(true);void refreshTeamChat();}
  get('calendarView').hidden=page!=='calendar';
- if(page==='calendar')renderCalendarBoard();
+ if(page==='calendar'){
+  if(!calendarAccessToken&&restorePersonalCalendar())void loadPersonalCalendarMonth();
+  else renderCalendarBoard();
+ }
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
@@ -4160,7 +4163,9 @@ let calendarSelected=calendarToday();
 const calendarClientId='137708217186-hoea9fmudtq7umaffhk8k8u04tja1rpr.apps.googleusercontent.com';
 const calendarReadScope='https://www.googleapis.com/auth/calendar.events.readonly';
 const calendarListReadScope='https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+const calendarSessionKey='team-work-board:google-calendar-session';
 let calendarAccessToken='',calendarGoogleEvents=[],calendarRequest=0,calendarFetchController=null;
+let calendarExpiresAt=0,calendarExpiryTimer=null;
 function calendarEventDates(event){
  const seoulDate=value=>{
   const parts=Object.fromEntries(calendarKoreaDate.formatToParts(new Date(value)).map(({type,value})=>[type,value]));
@@ -4183,7 +4188,42 @@ function calendarEventTime(event){
  if(event.start.date)return '종일';
  return calendarSeoulTime.format(new Date(event.start.dateTime))+'–'+calendarSeoulTime.format(new Date(event.end.dateTime));
 }
-function resetPersonalCalendar(){
+function expirePersonalCalendar(){
+ resetPersonalCalendar();
+ get('calendarConnectionStatus').textContent='Google 연결이 만료되었습니다. 다시 연결하세요.';
+ if(activePage==='calendar')renderCalendarBoard();
+}
+function usePersonalCalendarToken(token,expiresAt){
+ calendarAccessToken=token;calendarExpiresAt=expiresAt;
+ clearTimeout(calendarExpiryTimer);
+ const remaining=expiresAt-Date.now();
+ if(Number.isFinite(expiresAt)&&remaining>0)calendarExpiryTimer=setTimeout(expirePersonalCalendar,remaining);
+ get('calendarConnect').hidden=true;get('calendarDisconnect').hidden=false;
+}
+function rememberPersonalCalendar(token,expiresIn){
+ const lifetime=Number(expiresIn);
+ const expiresAt=Number.isFinite(lifetime)&&lifetime>0?Date.now()+lifetime*1000:0;
+ usePersonalCalendarToken(token,expiresAt);
+ if(!expiresAt||!user?.id)return;
+ try{sessionStorage.setItem(calendarSessionKey,JSON.stringify({userId:user.id,clientId:calendarClientId,token,expiresAt}));}catch{}
+}
+function restorePersonalCalendar(){
+ if(!user?.id||!role)return false;
+ let saved;
+ try{saved=JSON.parse(sessionStorage.getItem(calendarSessionKey)??'null');}catch{
+  resetPersonalCalendar();return false;
+ }
+ if(!saved)return false;
+ if(saved.userId!==user.id||saved.clientId!==calendarClientId||typeof saved.token!=='string'||!saved.token||
+    !Number.isFinite(saved.expiresAt)||saved.expiresAt<=Date.now()){
+  resetPersonalCalendar();return false;
+ }
+ usePersonalCalendarToken(saved.token,saved.expiresAt);
+ return true;
+}
+function resetPersonalCalendar(forgetStored=true){
+ clearTimeout(calendarExpiryTimer);calendarExpiryTimer=null;calendarExpiresAt=0;
+ if(forgetStored){try{sessionStorage.removeItem(calendarSessionKey);}catch{}}
  calendarRequest++;
  calendarFetchController?.abort();calendarFetchController=null;
  calendarAccessToken='';calendarGoogleEvents=[];
@@ -4206,6 +4246,7 @@ async function readGoogleCalendarPages(path,query,token,signal){
 }
 async function loadPersonalCalendarMonth(){
  if(!calendarAccessToken)return;
+ if(calendarExpiresAt&&calendarExpiresAt<=Date.now()){expirePersonalCalendar();return;}
  calendarFetchController?.abort();
  const controller=new AbortController(),request=++calendarRequest,token=calendarAccessToken;
  calendarFetchController=controller;
@@ -4267,8 +4308,7 @@ get('calendarConnect').onclick=()=>{
    if(!response.access_token||!oauth.hasGrantedAllScopes(response,calendarReadScope,calendarListReadScope)){
     status.textContent='일정을 읽을 수 있는 권한을 승인해 주세요.';return;
    }
-   calendarAccessToken=response.access_token;
-   get('calendarConnect').hidden=true;get('calendarDisconnect').hidden=false;
+   rememberPersonalCalendar(response.access_token,response.expires_in);
    void loadPersonalCalendarMonth();
   },
   error_callback:()=>{if(isCurrent())status.textContent='Google 연결 창이 닫혔거나 열리지 않았습니다. 다시 연결하세요.';}
