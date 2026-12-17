@@ -3040,6 +3040,13 @@ const bingoErrors={
  BINGO_ADMIN_REQUIRED:'관리자만 채팅을 초기화할 수 있습니다.',
  BINGO_CHAT_AUTHOR_REQUIRED:'본인의 메시지만 수정하거나 삭제할 수 있습니다.'
 };
+function bingoErrorMessage(error){
+ const known=bingoErrors[error?.message];
+ if(known)return known;
+ if(error?.code==='PGRST202'||error?.code==='42883')return '빙고게임 SQL이 아직 적용되지 않았습니다. Supabase의 SQL 실행 결과를 확인해 주세요.';
+ if(error?.code==='42501')return '이 계정의 빙고게임 접근 권한을 확인해 주세요.';
+ return '빙고게임 요청에 실패했습니다.'+(error?.code?' (오류 코드 '+error.code+')':' 다시 시도해 주세요.');
+}
 async function requestBingo(action,details,session){
  const sent=Date.now();
  const {data,error}=await client.rpc('play_work_board_bingo',{action,details});
@@ -3061,7 +3068,7 @@ function editBingo(action,details={}){
    if(ok)get('bingoError').textContent='';
    return ok;
   }catch(error){
-   if(session===bingoSession)get('bingoError').textContent=bingoErrors[error.message]??'빙고게임에 연결하지 못했습니다. 다시 시도해 주세요.';
+   if(session===bingoSession)get('bingoError').textContent=bingoErrorMessage(error);
    return false;
   }
  };
@@ -3072,7 +3079,7 @@ async function refreshBingo(){
  const session=bingoSession;
  bingoReading=true;
  try{await requestBingo('read',{revision:bingoRevision},session);}
- catch(error){if(session===bingoSession&&bingoRevision<0)get('bingoError').textContent='빙고게임을 불러오지 못했습니다.';}
+ catch(error){if(session===bingoSession&&bingoRevision<0)get('bingoError').textContent=bingoErrorMessage(error);}
  finally{if(session===bingoSession)bingoReading=false;}
 }
 
