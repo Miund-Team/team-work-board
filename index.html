@@ -402,8 +402,8 @@ button,input,select,textarea{font-family:inherit}
 .bingo-board-column,.bingo-board-card{display:flex;flex-direction:column;min-width:0}
 .bingo-board-card,.bingo-board-card .bingo-grid{flex:1}
 .bingo-stack{display:grid;gap:14px}.bingo-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.bingo-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(47px,1fr);gap:5px;margin-top:12px}
-.bingo-grid .field{width:100%;min-width:0;height:100%;min-height:47px;padding:4px;text-align:center;background:#fff}
+.bingo-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(40px,1fr);gap:5px;margin-top:12px}
+.bingo-grid .field{width:100%;min-width:0;height:100%;min-height:40px;padding:4px;text-align:center;background:#fff}
 .bingo-grid .field[data-tone="locked"]{background:#e2eef9}.bingo-grid .field[data-tone="empty"]{background:#eceeed}
 .bingo-grid .field[data-tone="duplicate"]{background:#f9d8d5;color:#78312d}.bingo-grid .field[data-tone="marked"]{background:#faebad}
 .bingo-grid .field[data-tone="line"]{background:#c3e1c8;color:#214c33;font-weight:750}
@@ -411,9 +411,9 @@ button,input,select,textarea{font-family:inherit}
 .bingo-start{margin-top:8px}.bingo-players{margin:8px 0;padding-inline-start:20px}.bingo-players li{padding:3px 0}
 .bingo-log{overflow:auto;max-height:300px;margin-top:8px}.bingo-log .leave-table{min-width:300px}
 @media(max-width:850px){.bingo-columns{grid-template-columns:1fr}}
-.bingo-columns{--bingo-players-height:164px;--bingo-message-height:42px;--bingo-log-height:268px;--bingo-gap:14px}
-.bingo-stack{grid-template-rows:var(--bingo-players-height) var(--bingo-message-height) var(--bingo-log-height);gap:var(--bingo-gap)}
-.bingo-board-column{height:calc(var(--bingo-players-height) + var(--bingo-message-height) + var(--bingo-log-height) + 2 * var(--bingo-gap))}
+.bingo-columns{--bingo-side-height:164px;--bingo-message-height:42px;--bingo-gap:14px}
+.bingo-stack{grid-template-rows:var(--bingo-side-height) var(--bingo-message-height) var(--bingo-side-height);gap:var(--bingo-gap)}
+.bingo-board-column{height:calc(2 * var(--bingo-side-height) + var(--bingo-message-height) + 2 * var(--bingo-gap))}
 .bingo-board-card,.bingo-fixed-card{min-height:0}
 .bingo-fixed-card{display:flex;flex-direction:column;overflow:hidden}
 .bingo-fixed-card .bingo-players,.bingo-fixed-card .bingo-log{flex:1;min-height:0;overflow:auto;max-height:none}
