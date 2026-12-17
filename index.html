@@ -860,8 +860,9 @@ dialog::backdrop { background: #1a151875; }
 <h2 id="leaveHeading">연차·반차 등록</h2>
 <label for="leavePerson">담당자</label><select class="field" id="leavePerson" required></select>
 <div class="form-grid"><div><label for="leaveStart">시작일</label><input class="field" id="leaveStart" type="date" required></div><div><label for="leaveEnd">종료일</label><input class="field" id="leaveEnd" type="date" required></div></div>
-<div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option><option>휴가</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" type="number" min="0.5" max="366" step="0.5" required></div></div>
+<div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option><option>휴가</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" aria-describedby="leaveCalendarNote" type="number" min="0.5" max="366" step="0.5" required></div></div>
 <label for="leaveStatus">휴가원</label><select class="field" id="leaveStatus"><option>예정</option><option>제출완료</option><option>취소</option></select>
+<p class="muted" id="leaveCalendarNote">토·일요일과 공휴일을 제외합니다. 대체·임시공휴일 데이터는 2025~2027년에 적용됩니다.</p>
 <p class="feedback" id="leaveError" role="status"></p>
 <div class="actions"><button class="btn danger" id="leaveDelete" type="button" hidden>삭제</button><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
 </form></dialog>
@@ -2364,20 +2365,39 @@ function editLeave(record){
  get('leaveError').textContent=!record&&!personField.value?'담당자를 선택해 주세요. 자동으로 선택하려면 닉네임을 보유 연차에 등록된 이름과 동일하게 설정해 주세요.':'';
  adjustLeaveType(Boolean(record));get('leaveDialog').showModal();
 }
+// Annual calendars from KASA's 월력요항, including later official designations.
+const koreanLeaveHolidays = {
+  2025: new Set([
+    '01-27','01-28','01-29','01-30','03-03','05-06','06-03',
+    '10-05','10-06','10-07','10-08'
+  ]),
+  2026: new Set([
+    '02-16','02-17','02-18','03-02','05-24','05-25','06-03','08-17',
+    '09-24','09-25','09-26','10-05'
+  ]),
+  2027: new Set([
+    '02-06','02-07','02-08','02-09','05-03','05-13','07-19','08-16',
+    '09-14','09-15','09-16','10-04','10-11','12-27'
+  ])
+};
+const fixedKoreanLeaveHolidays = new Set([
+  '01-01','03-01','05-05','06-06','08-15','10-03','10-09','12-25'
+]);
 function calculateLeaveDays(type,start,end){
  if(!start||!end||end<start)return '';
  const first=new Date(start),last=new Date(end);
  if(!Number.isFinite(first.getTime())||!Number.isFinite(last.getTime()))return '';
- const firstDay=first.getUTCDay();
  const half=isHalfDayLeave(type);
- if(half)return firstDay===0||firstDay===6?0:0.5;
- const days=(last-first)/86400000+1;
- let weekdays=Math.floor(days/7)*5;
- for(let offset=0;offset<days%7;offset++){
-  const day=(firstDay+offset)%7;
-  if(day!==0&&day!==6)weekdays++;
+ let workdays=0;
+ for(const date=first;date<=(half?first:last);date.setUTCDate(date.getUTCDate()+1)){
+  const weekday=date.getUTCDay(),year=date.getUTCFullYear();
+  const monthDay=date.toISOString().slice(5,10);
+  const holiday=weekday===0||weekday===6||fixedKoreanLeaveHolidays.has(monthDay)||
+   (year>=2026&&(monthDay==='05-01'||monthDay==='07-17'))||koreanLeaveHolidays[year]?.has(monthDay);
+  if(!holiday)workdays++;
+  if(half)return workdays*0.5;
  }
- return weekdays;
+ return workdays;
 }
 function adjustLeaveType(keepSavedDays=false){
  const type=get('leaveType').value,start=get('leaveStart'),end=get('leaveEnd'),days=get('leaveDays');
