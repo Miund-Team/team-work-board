@@ -2100,16 +2100,26 @@ function editLeave(record){
  adjustLeaveType(Boolean(record));get('leaveDialog').showModal();
 }
 function calculateLeaveDays(type,start,end){
- if(isHalfDayLeave(type))return 0.5;
  if(!start||!end||end<start)return '';
- return (Date.parse(end)-Date.parse(start))/86400000+1;
+ const first=new Date(start),last=new Date(end);
+ if(!Number.isFinite(first.getTime())||!Number.isFinite(last.getTime()))return '';
+ const firstDay=first.getUTCDay();
+ const half=isHalfDayLeave(type);
+ if(half)return firstDay===0||firstDay===6?0:0.5;
+ const days=(last-first)/86400000+1;
+ let weekdays=Math.floor(days/7)*5;
+ for(let offset=0;offset<days%7;offset++){
+  const day=(firstDay+offset)%7;
+  if(day!==0&&day!==6)weekdays++;
+ }
+ return weekdays;
 }
 function adjustLeaveType(keepSavedDays=false){
  const type=get('leaveType').value,start=get('leaveStart'),end=get('leaveEnd'),days=get('leaveDays');
  const half=isHalfDayLeave(type);
  days.readOnly=true;end.readOnly=half;
  if(half)end.value=start.value;
- if(half||!keepSavedDays)days.value=calculateLeaveDays(type,start.value,end.value);
+ if(!keepSavedDays)days.value=calculateLeaveDays(type,start.value,end.value);
 }
 function setLeaveYears(){
  const control=get('leaveYear'),previous=Number(control.value);
@@ -2139,9 +2149,12 @@ get('leaveEnd').oninput=()=>adjustLeaveType();
 get('leaveForm').onsubmit=e=>{
  e.preventDefault();if(!role||saving)return;const person=get('leavePerson').value,start=get('leaveStart').value,end=get('leaveEnd').value;
  const type=get('leaveType').value,days=Number(get('leaveDays').value),status=get('leaveStatus').value;
+ if(start&&end&&calculateLeaveDays(type,start,end)===0&&days===0){
+  get('leaveError').textContent='선택한 기간에 평일이 없습니다. 날짜를 확인해 주세요.';return;
+ }
  if(!leavePeople().some(row=>row.person===person)||!start||end<start||
     Number(start.slice(0,4))!==leaveYear()||Number(end.slice(0,4))!==leaveYear()||
-    !Number.isFinite(days)||(!isHalfDayLeave(type)&&(!Number.isInteger(days)||days<1||days>(Date.parse(end)-Date.parse(start))/86400000+1))){
+    !Number.isFinite(days)||days<=0||(!isHalfDayLeave(type)&&(!Number.isInteger(days)||days<1||days>(Date.parse(end)-Date.parse(start))/86400000+1))){
   get('leaveError').textContent='선택한 연도 안에서 날짜와 사용 일수를 확인해 주세요. 연차와 휴가 일수는 날짜 범위 이내의 정수로 입력하세요.';return;
  }
  const entry={id:leaveEditId??(globalThis.crypto?.randomUUID?.()??String(Date.now())),person,start,end,type,days,status};
