@@ -2094,16 +2094,22 @@ function editLeave(record){
  get('leaveStart').value=record?.start??'';
  get('leaveEnd').value=record?.end??'';
  get('leaveType').value=record?.type??'연차';
- get('leaveDays').value=record?.days??1;
+ get('leaveDays').value=record?.days??'';
  get('leaveStatus').value=leaveStatusLabel(record?.status);
  get('leaveError').textContent=!record&&!personField.value?'담당자를 선택해 주세요. 자동으로 선택하려면 닉네임을 보유 연차에 등록된 이름과 동일하게 설정해 주세요.':'';
- adjustLeaveType();get('leaveDialog').showModal();
+ adjustLeaveType(Boolean(record));get('leaveDialog').showModal();
 }
-function adjustLeaveType(){
- const half=isHalfDayLeave(get('leaveType').value);
- get('leaveDays').readOnly=half;get('leaveEnd').readOnly=half;
- if(half){get('leaveDays').value='0.5';get('leaveEnd').value=get('leaveStart').value;}
- else if(Number(get('leaveDays').value)===.5)get('leaveDays').value='1';
+function calculateLeaveDays(type,start,end){
+ if(isHalfDayLeave(type))return 0.5;
+ if(!start||!end||end<start)return '';
+ return (Date.parse(end)-Date.parse(start))/86400000+1;
+}
+function adjustLeaveType(keepSavedDays=false){
+ const type=get('leaveType').value,start=get('leaveStart'),end=get('leaveEnd'),days=get('leaveDays');
+ const half=isHalfDayLeave(type);
+ days.readOnly=true;end.readOnly=half;
+ if(half)end.value=start.value;
+ if(half||!keepSavedDays)days.value=calculateLeaveDays(type,start.value,end.value);
 }
 function setLeaveYears(){
  const control=get('leaveYear'),previous=Number(control.value);
@@ -2124,8 +2130,12 @@ get('leaveDelete').onclick=()=>{
  leaveData.entries=leaveData.entries.filter(item=>item.id!==record.id);
  leaveEditId=null;saveLeave();get('leaveDialog').close();renderLeave();
 };
-get('leaveType').onchange=adjustLeaveType;
-get('leaveStart').oninput=()=>{if(get('leaveEnd').readOnly||!get('leaveEnd').value)get('leaveEnd').value=get('leaveStart').value;};
+get('leaveType').onchange=()=>adjustLeaveType();
+get('leaveStart').oninput=()=>{
+ if(!get('leaveEnd').value)get('leaveEnd').value=get('leaveStart').value;
+ adjustLeaveType();
+};
+get('leaveEnd').oninput=()=>adjustLeaveType();
 get('leaveForm').onsubmit=e=>{
  e.preventDefault();if(!role||saving)return;const person=get('leavePerson').value,start=get('leaveStart').value,end=get('leaveEnd').value;
  const type=get('leaveType').value,days=Number(get('leaveDays').value),status=get('leaveStatus').value;
