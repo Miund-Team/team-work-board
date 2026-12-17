@@ -316,6 +316,7 @@ button,input,select,textarea{font-family:inherit}
 .leave-order-controls .btn{padding:4px 8px}
 .leave-work-status{display:inline-block;margin:2px;padding:3px 8px;border-radius:20px;background:#ffead4;color:#864314;font-size:13px;font-weight:700;white-space:nowrap}
 .leave-work-status[data-working="true"]{background:#e0f2e5;color:#25603d}
+.leave-work-status[data-vacation="true"]{background:#eceeed;color:#4e5753}
 #toolsView .top h1{text-align:left}
 .utility-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .utility-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
@@ -659,8 +660,8 @@ button,input,select,textarea{font-family:inherit}
 <h2 id="leaveHeading">연차·반차 등록</h2>
 <label for="leavePerson">담당자</label><select class="field" id="leavePerson" required></select>
 <div class="form-grid"><div><label for="leaveStart">시작일</label><input class="field" id="leaveStart" type="date" required></div><div><label for="leaveEnd">종료일</label><input class="field" id="leaveEnd" type="date" required></div></div>
-<div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" type="number" min="0.5" max="366" step="0.5" required></div></div>
-<label for="leaveStatus">휴가원</label><select class="field" id="leaveStatus"><option>미제출</option><option>제출완료</option><option>취소</option></select>
+<div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option><option>휴가</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" type="number" min="0.5" max="366" step="0.5" required></div></div>
+<label for="leaveStatus">휴가원</label><select class="field" id="leaveStatus"><option>예정</option><option>제출완료</option><option>취소</option></select>
 <p class="feedback" id="leaveError" role="status"></p>
 <div class="actions"><button class="btn danger" id="leaveDelete" type="button" hidden>삭제</button><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
 </form></dialog>
@@ -1372,7 +1373,7 @@ get('orderToggle').onclick=()=>{reordering=!reordering;drawList();};
 async function moveTask(taskId,neighborId,direction){
  if(saving)return;
  const index=tasks.findIndex(t=>t.id===taskId),neighbor=tasks.findIndex(t=>t.id===neighborId);
- if(index<0||neighbor<0||tasks[index].project!==tasks[neighbor].project||taskPriorityRank(tasks[index])!==taskPriorityRank(tasks[neighbor]))return;
+ if(index<0||neighbor<0||tasks[index].project!==tasks[neighbor].project||!canReorderTaskPair(tasks[index],tasks[neighbor]))return;
  [tasks[index],tasks[neighbor]]=[tasks[neighbor],tasks[index]];
  drawList();await save();
  const next=get('order-'+taskId+'-'+direction);
@@ -1384,8 +1385,8 @@ function reorderControls(task,index,visible){
   const neighbor=visible[index+step];
   const control=button(label,e=>{e.stopPropagation();if(neighbor)void moveTask(task.id,neighbor.id,step);});
   control.id='order-'+task.id+'-'+step;
-  control.disabled=!neighbor||taskPriorityRank(task)!==taskPriorityRank(neighbor);
-  if(neighbor&&control.disabled)control.title='같은 우선순위 안에서만 이동할 수 있습니다.';
+  control.disabled=!neighbor||!canReorderTaskPair(task,neighbor);
+  if(neighbor&&control.disabled)control.title='미완료 업무는 같은 우선순위 안에서 이동할 수 있습니다.';
   control.setAttribute('aria-label',taskLabel(task)+' '+label+' 이동');
   group.append(control);
  }
@@ -1539,6 +1540,24 @@ function taskPriority(value){
 function taskPriorityRank(task){
  return task.due?taskPriorityRanks[taskPriority(task.priority)]:0;
 }
+function canReorderTaskPair(a,b){
+ return a.status!=='완료'&&b.status!=='완료'&&taskPriorityRank(a)===taskPriorityRank(b);
+}
+function compareTaskOrder(a,b){
+ const aCompleted=a.status==='완료',bCompleted=b.status==='완료';
+ if(aCompleted!==bCompleted)return aCompleted?1:-1;
+ if(aCompleted)return (a.completedOrder??0)-(b.completedOrder??0);
+ return taskPriorityRank(b)-taskPriorityRank(a);
+}
+function setTaskStatus(task,status){
+ if(task.status!==status){
+  if(status==='완료'){
+   // The shared board revision allows only one concurrent save to succeed.
+   task.completedOrder=tasks.reduce((latest,item)=>Math.max(latest,item.completedOrder??0),0)+1;
+  }else delete task.completedOrder;
+ }
+ task.status=status;
+}
 function taskDueCell(task){
  if(!task.due)return el('td','—','due');
  const priority=taskPriority(task.priority),cell=el('td','','due');
@@ -1569,13 +1588,13 @@ function drawList(){
  get('showCompletedTasks').checked=showCompleted;
  const matching=projectTasks.filter(t=>filters.every(([key,value])=>!value||t[key]===value)&&(!q||taskContent(t).toLowerCase().includes(q)));
  const visible=matching.filter(t=>showCompleted||t.status!=='완료')
-  .sort((a,b)=>taskPriorityRank(b)-taskPriorityRank(a));
+  .sort(compareTaskOrder);
  drawProjectNotes();
  updateStudioScope();
  get('overviewUnread').textContent=String(projectTasks.reduce((total,t)=>total+unreadCount(t),0));
  get('count').textContent=visible.length+'개 업무';
  const toggle=get('orderToggle');
- toggle.disabled=!reordering&&!visible.some((task,index)=>index>0&&taskPriorityRank(task)===taskPriorityRank(visible[index-1]));
+ toggle.disabled=!reordering&&!visible.some((task,index)=>index>0&&canReorderTaskPair(task,visible[index-1]));
  toggle.textContent=reordering?'업무 순서 변경 완료':'업무 순서 변경';
  toggle.setAttribute('aria-pressed',String(reordering));
  get('empty').hidden=visible.length>0;
@@ -1586,17 +1605,21 @@ function drawList(){
   const expanded=t.id===selected;
   const status=el('td'),statusSelect=el('select','','badge status-select');
   statusSelect.replaceChildren(...choices('status').map(value=>option(value)));
+  statusSelect.id='task-status-'+t.id;
   statusSelect.value=t.status;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
   statusSelect.setAttribute('aria-label',taskLabel(t)+' 진행상태');
   statusSelect.onchange=async()=>{
-   t.status=statusSelect.value;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
+   const wasCompleted=t.status==='완료';
+   setTaskStatus(t,statusSelect.value);statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
    row.dataset.completed=String(t.status==='완료');
    const filter=get('statusFilter'),hideCompleted=!showCompleted&&t.status==='완료';
    const leaveFilter=filter.value&&filter.value!==t.status;
-   if(hideCompleted||leaveFilter)drawList();
+   const orderChanged=wasCompleted!==(t.status==='완료');
+   if(orderChanged||leaveFilter)drawList();
    await save();
    if(hideCompleted)get('showCompletedTasks').focus();
    else if(leaveFilter)filter.focus();
+   else if(orderChanged)get('task-status-'+t.id)?.focus();
   };
   status.append(statusSelect);
   const total=t.messages.length;
@@ -1742,6 +1765,7 @@ get('taskForm').onsubmit=e=>{
  if(missing){get('formError').textContent='별표가 있는 항목을 입력해 주세요.';get(missing).focus();return;}
  const existing=tasks.find(t=>t.id===editing);
  const t=existing??{id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),messages:[]};
+ setTaskStatus(t,values.status);
  Object.assign(t,values);if(!existing)tasks.unshift(t);
  for(const key of Object.keys(settingsKinds))if(!choices(key).includes(t[key]))choices(key).push(t[key]);
  save();get('dialog').close();updateOptions();resetFilters();drawProjects();openTask(selected,false);
@@ -1935,7 +1959,10 @@ get('settingsEditor').onsubmit=e=>{
   if(affected.some(task=>task.id===selected))selected=null;
   if(project===value){project=choices('project')[0]??'';resetFilters();}
  }else if(action!=='add'){
-  for(const task of affected)task[key]=next;
+  for(const task of affected){
+   if(key==='status')setTaskStatus(task,next);
+   else task[key]=next;
+  }
   if(key==='project'&&project===value)project=next;
  }
  if(key==='project'&&action==='add'){
@@ -1990,23 +2017,28 @@ function leaveOnDate(entries,today){
 function leaveWorkStatusCell(types){
  const cell=el('td');
  const labels=types?.has('연차')?['연차']:['오전반차','오후반차'].filter(type=>types?.has(type));
+ if(types?.has('휴가'))labels.push('휴가');
  for(const label of labels.length?labels:['근무중']){
   const badge=el('span',label,'leave-work-status');
   badge.dataset.working=String(label==='근무중');
+  badge.dataset.vacation=String(label==='휴가');
   cell.append(badge);
  }
  return cell;
 }
-function isUpcomingUnsubmittedLeave(record,today,through){
- return record.status==='미제출'&&record.start>=today&&record.start<=through;
+function leaveStatusLabel(status){return !status||status==='미제출'?'예정':status;}
+function isUpcomingPlannedLeave(record,today,through){
+ return leaveStatusLabel(record.status)==='예정'&&record.start>=today&&record.start<=through;
 }
+function countsAgainstAnnualLeave(record){return record.type!=='휴가'&&record.status!=='취소';}
+function isHalfDayLeave(type){return type==='오전반차'||type==='오후반차';}
 function renderLeave(){
  const year=leaveYear();
  const records=leaveData.entries.filter(row=>Number(row.start.slice(0,4))===year).sort((a,b)=>b.start.localeCompare(a.start));
  const query=get('leaveSearch').value.trim().toLocaleLowerCase('ko-KR');
  const terms=query?query.split(/\s+/):[];
  const visible=records.filter(row=>{
-  const text=[row.person,row.start,row.end,row.type,row.status].join(' ').toLocaleLowerCase('ko-KR');
+  const text=[row.person,row.start,row.end,row.type,leaveStatusLabel(row.status)].join(' ').toLocaleLowerCase('ko-KR');
   return terms.every(term=>text.includes(term));
  });
  get('leaveSearchReset').disabled=!query;
@@ -2020,7 +2052,7 @@ function renderLeave(){
  get('leaveOrderHeading').hidden=!canReorder;
  get('leaveAdd').disabled=!allowances.length;
  get('leaveTotals').replaceChildren(...allowances.map((row,index)=>{
-  const used=records.filter(item=>item.person===row.person&&item.status!=='취소').reduce((sum,item)=>sum+item.days,0);
+  const used=records.filter(item=>item.person===row.person&&countsAgainstAnnualLeave(item)).reduce((sum,item)=>sum+item.days,0);
   const result=leaveRow([row.person,row.days,used,row.days-used]);
   result.append(leaveWorkStatusCell(todayLeave.get(row.person)));
   if(canReorder){
@@ -2037,9 +2069,9 @@ function renderLeave(){
   return result;
  }));
  get('leaveEntries').replaceChildren(...visible.map(record=>{
-  const row=leaveRow([record.person,record.start,record.end,record.type,record.days,record.status]),action=el('td');
-  if(record.status==='미제출')row.children[5].className='leave-unsubmitted';
-  if(isUpcomingUnsubmittedLeave(record,today,through))row.classList.add('leave-upcoming-unsubmitted');
+  const row=leaveRow([record.person,record.start,record.end,record.type,record.days,leaveStatusLabel(record.status)]),action=el('td');
+  if(leaveStatusLabel(record.status)==='예정')row.children[5].className='leave-unsubmitted';
+  if(isUpcomingPlannedLeave(record,today,through))row.classList.add('leave-upcoming-unsubmitted');
   if(record.status==='취소')row.className='leave-cancelled';
   action.append(button('편집',()=>editLeave(record)));row.append(action);return row;
  }));
@@ -2063,12 +2095,12 @@ function editLeave(record){
  get('leaveEnd').value=record?.end??'';
  get('leaveType').value=record?.type??'연차';
  get('leaveDays').value=record?.days??1;
- get('leaveStatus').value=record?.status??'미제출';
+ get('leaveStatus').value=leaveStatusLabel(record?.status);
  get('leaveError').textContent=!record&&!personField.value?'담당자를 선택해 주세요. 자동으로 선택하려면 닉네임을 보유 연차에 등록된 이름과 동일하게 설정해 주세요.':'';
  adjustLeaveType();get('leaveDialog').showModal();
 }
 function adjustLeaveType(){
- const half=get('leaveType').value!=='연차';
+ const half=isHalfDayLeave(get('leaveType').value);
  get('leaveDays').readOnly=half;get('leaveEnd').readOnly=half;
  if(half){get('leaveDays').value='0.5';get('leaveEnd').value=get('leaveStart').value;}
  else if(Number(get('leaveDays').value)===.5)get('leaveDays').value='1';
@@ -2099,8 +2131,8 @@ get('leaveForm').onsubmit=e=>{
  const type=get('leaveType').value,days=Number(get('leaveDays').value),status=get('leaveStatus').value;
  if(!leavePeople().some(row=>row.person===person)||!start||end<start||
     Number(start.slice(0,4))!==leaveYear()||Number(end.slice(0,4))!==leaveYear()||
-    !Number.isFinite(days)||(type==='연차'&&(!Number.isInteger(days)||days<1||days>(Date.parse(end)-Date.parse(start))/86400000+1))){
-  get('leaveError').textContent='선택한 연도 안에서 날짜와 사용 일수를 확인해 주세요. 연차 일수는 날짜 범위 이내의 정수로 입력하세요.';return;
+    !Number.isFinite(days)||(!isHalfDayLeave(type)&&(!Number.isInteger(days)||days<1||days>(Date.parse(end)-Date.parse(start))/86400000+1))){
+  get('leaveError').textContent='선택한 연도 안에서 날짜와 사용 일수를 확인해 주세요. 연차와 휴가 일수는 날짜 범위 이내의 정수로 입력하세요.';return;
  }
  const entry={id:leaveEditId??(globalThis.crypto?.randomUUID?.()??String(Date.now())),person,start,end,type,days,status};
  const index=leaveData.entries.findIndex(row=>row.id===leaveEditId);
