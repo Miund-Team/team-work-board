@@ -383,18 +383,30 @@ button,input,select,textarea{font-family:inherit}
 
 .team-chat-older{margin-bottom:9px}
 #calendarView .top h1 { text-align: left; }
-.calendar-layout { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(230px,1fr); gap: 14px; margin-top: 14px; }
+.calendar-layout { display: grid; gap: 14px; margin-top: 14px; }
 .calendar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; text-align: center; }
-.calendar-weekdays { font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-.calendar-day { min-width: 0; min-height: 43px; padding: 4px 0; border: 1px solid transparent; border-radius: 8px; background: #f2f7f2; }
-.calendar-day[aria-pressed="true"] { color: var(--accent); border-color: #a1c3af; background: var(--accent-soft); font-weight: 750; }
-.calendar-dot { display: block; width: 5px; height: 5px; margin: 3px auto 0; border-radius: 50%; background: var(--accent); }
-.calendar-date { display: block; }
+.calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
+.calendar-weekdays { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 7px; }
+.calendar-days { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); gap: 1px; }
+.calendar-day, .calendar-padding { min-width: 0; min-height: 114px; background: var(--surface); }
+.calendar-padding { background: var(--paper); }
+.calendar-day { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; text-align: left; border: 0; }
+.calendar-day:hover, .calendar-day[aria-pressed="true"] { background: var(--accent-soft); }
+.calendar-day:focus-visible { outline-offset: -2px; }
+.calendar-date { align-self: flex-start; display: grid; place-items: center; min-width: 25px; min-height: 25px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+.calendar-day[aria-current="date"] .calendar-date { background: var(--accent); color: #fff; }
+.calendar-event { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; padding: 2px 4px; border-inline-start: 3px solid var(--event-color,var(--accent)); font-size: 12px; line-height: 1.3; color: var(--ink); background: var(--paper); background: color-mix(in srgb,var(--event-color,var(--accent)) 15%,var(--surface)); }
+.calendar-overflow { font-size: 11px; color: var(--muted); padding-inline-start: 3px; }
 .calendar-agenda { list-style: none; padding: 0; margin: 8px 0 0; }
 .calendar-agenda li { border-bottom: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; }
 .calendar-agenda p { margin-top: 4px; }
-@media(max-width:850px) { .calendar-layout { grid-template-columns: 1fr; } }
+@media(max-width:690px) {
+ .calendar-layout > .utility-card { padding: 9px; }
+ .calendar-day, .calendar-padding { min-height: 90px; }
+ .calendar-day { padding: 3px 2px; gap: 2px; }
+ .calendar-event { font-size: 10px; border-inline-start-width: 2px; padding-inline: 2px; }
+ .calendar-overflow { font-size: 10px; }
+}
 
 .theme-switch { margin-top: 14px; }
 .theme-switch label { font-size: 13px; font-weight: 700; margin: 0 0 5px; color: var(--muted); }
@@ -3885,7 +3897,8 @@ function renderCalendarBoard(focusSelected=false){
  const count=new Date(Date.UTC(year,month+1,0)).getUTCDate();
  get('calendarMonth').textContent=year+'년 '+(month+1)+'월';
  const days=get('calendarDays');
- days.replaceChildren(...Array.from({length:firstWeekday},()=>el('span')));
+ const padding=()=>el('span','','calendar-padding');
+ days.replaceChildren(...Array.from({length:firstWeekday},padding));
  let selectedButton;
  for(let day=1;day<=count;day++){
   const date=new Date(Date.UTC(year,month,day)),key=date.toISOString().slice(0,10);
@@ -3896,11 +3909,21 @@ function renderCalendarBoard(focusSelected=false){
   button.setAttribute('aria-label',calendarDayLabel.format(date)+(events.length?', 일정 '+events.length+'건':''));
   if(key===todayKey)button.setAttribute('aria-current','date');
   button.append(el('span',String(day),'calendar-date'));
-  if(events.length){const dot=el('span','','calendar-dot');dot.setAttribute('aria-hidden','true');button.append(dot);}
+  const previews=events.slice(0,3);
+  for(const event of previews){
+   const title=event.summary??event.title??'제목 없음';
+   const chip=el('span',title,'calendar-event');
+   chip.title=title;
+   if(/^#[0-9a-f]{6}$/i.test(event.calendarColor??''))chip.style.setProperty('--event-color',event.calendarColor);
+   button.append(chip);
+  }
+  if(events.length>previews.length)button.append(el('span','+'+(events.length-previews.length)+'건','calendar-overflow'));
   if(key===selectedKey)selectedButton=button;
   button.onclick=()=>{calendarSelected=date;renderCalendarBoard(true);};
   days.append(button);
  }
+ const trailing=(7-(firstWeekday+count)%7)%7;
+ days.append(...Array.from({length:trailing},padding));
  if(focusSelected)selectedButton?.focus();
  get('calendarAgendaHeading').textContent=calendarDayLabel.format(calendarSelected)+' 일정';
  const rows=calendarEventsOn(selectedKey).map(event=>{
