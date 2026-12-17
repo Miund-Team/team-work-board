@@ -1438,6 +1438,9 @@ function menuItems(){
   arranged.splice(lastProject+1,0,item);items.delete(item.key);
  }
  arranged.push(...items.values());
+ const [calendar]=arranged.splice(arranged.findIndex(item=>item.page==='calendar'),1);
+ const leaveIndex=arranged.findIndex(item=>item.page==='leave');
+ arranged.splice(leaveIndex,0,calendar);
  const toolsIndex=arranged.findIndex(item=>item.page==='tools');
  const [tools]=arranged.splice(toolsIndex,1);
  const childcareIndex=arranged.findIndex(item=>item.page==='childcare');
