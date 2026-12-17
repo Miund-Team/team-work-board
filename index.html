@@ -547,6 +547,18 @@ dialog::backdrop { background: #1a151875; }
   .sidebar { border-radius: 15px; }
   .sidebar .brand { padding-bottom: 9px; }
 }
+
+/* Task chat identifies each author by a dot next to the nickname. */
+.task-chat .messages, .race-chat-log, .task-chat .message, .race-chat-log .message { background: #fff; }
+.task-chat .message, .race-chat-log .message { border: 1px solid var(--line); }
+.chat-author-dot {
+ display: inline-block;
+ width: 9px;
+ height: 9px;
+ margin-inline-end: 6px;
+ border-radius: 50%;
+ background: var(--chat-author-color);
+}
 </style>
 <aside class="chat-toast" id="chatToast" aria-label="새 채팅 알림" hidden>
 <div role="status" aria-live="polite"><strong>새 업무 채팅</strong><p id="chatToastSummary"></p></div>
@@ -1079,6 +1091,13 @@ function chatAuthorColors(messages){
   colors.set(key,chatAuthorPalette[index]??[`hsl(${hue} 55% 92%)`,`hsl(${hue} 34% 63%)`]);
  }
  return colors;
+}
+function chatAuthorLabel(name,color){
+ const label=el('strong',name),dot=el('span','','chat-author-dot');
+ dot.setAttribute('aria-hidden','true');
+ dot.style.setProperty('--chat-author-color',color);
+ label.prepend(dot);
+ return label;
 }
 function messageName(message){
  return cleanNickname(message.displayName)||(message.authorId===user?.id?currentNickname()||'나':'팀원');
@@ -1934,7 +1953,7 @@ function drawDetail(){
  }else actions.append(button('내용편집',()=>editTask(t)),button('새 창 열기',()=>openChatWindow(t)),button('닫기',()=>openTask(null)));
  const heading=el('h2',taskLabel(t));heading.id='chatHeading';
  head.append(heading,actions);detail.append(head);
- const chat=el('div','','chat'),history=el('div','','messages'),form=el('form'),label=el('label','메시지'),input=el('textarea'),send=el('div','','actions');
+ const chat=el('div','','chat task-chat'),history=el('div','','messages'),form=el('form'),label=el('label','메시지'),input=el('textarea'),send=el('div','','actions');
  history.setAttribute('aria-live','polite');input.id='chatInput';label.htmlFor=input.id;
  input.className='field';input.rows=3;input.maxLength=4000;input.required=true;input.placeholder='수정 의견이나 도면 링크를 남기세요';input.value=drafts.get(t.id)??'';
  function messages(){
@@ -1943,10 +1962,8 @@ function drawDetail(){
   const colors=chatAuthorColors(t.messages);
   for(const m of t.messages){
    const message=el('article','','message'),text=el('p');appendLinks(text,m.text);
-   const [background,edge]=colors.get(m.authorId||m.author||m.displayName||'team');
-   message.style.setProperty('--chat-message-bg',background);
-   message.style.setProperty('--chat-message-edge',edge);
-   message.append(el('strong',messageName(m)),el('time',m.time),text);
+   const [,authorColor]=colors.get(m.authorId||m.author||m.displayName||'team');
+   message.append(chatAuthorLabel(messageName(m),authorColor),el('time',m.time),text);
    if(m.editedAt){
     const date=new Date(m.editedAt);
     if(!Number.isNaN(date.getTime())){
@@ -2595,10 +2612,9 @@ function renderRacingChat(){
  if(raceEdit&&!messages.some(message=>message.id===raceEdit.id&&message.authorId===user?.id))raceEdit=null;
  log.replaceChildren(...messages.map(message=>{
   const bubble=el('article','','message'),body=el('p');
-  const [background,edge]=colors.get(message.authorId);
-  bubble.style.setProperty('--chat-message-bg',background);bubble.style.setProperty('--chat-message-edge',edge);
+  const [,authorColor]=colors.get(message.authorId);
   appendLinks(body,message.text);
-  bubble.append(el('strong',message.name),el('time',raceDate.format(new Date(message.time))),body);
+  bubble.append(chatAuthorLabel(message.name,authorColor),el('time',raceDate.format(new Date(message.time))),body);
   if(message.editedAt)bubble.append(el('time','수정 '+raceDate.format(new Date(message.editedAt)),'chat-edited-time'));
   if(message.authorId!==user?.id)return bubble;
   if(raceEdit?.id===message.id){
@@ -3289,10 +3305,9 @@ function renderBingoChat(force=false){
  if(bingoEdit&&!messages.some(message=>message.id===bingoEdit.id&&message.authorId===user?.id))bingoEdit=null;
  log.replaceChildren(...messages.map(message=>{
   const bubble=el('article','','message'),body=el('p');
-  const [background,edge]=colors.get(message.authorId);
-  bubble.style.setProperty('--chat-message-bg',background);bubble.style.setProperty('--chat-message-edge',edge);
+  const [,authorColor]=colors.get(message.authorId);
   appendLinks(body,message.text);
-  bubble.append(el('strong',message.name),el('time',raceDate.format(new Date(message.time))),body);
+  bubble.append(chatAuthorLabel(message.name,authorColor),el('time',raceDate.format(new Date(message.time))),body);
   if(message.editedAt)bubble.append(el('time','수정 '+raceDate.format(new Date(message.editedAt)),'chat-edited-time'));
   if(message.authorId!==user?.id)return bubble;
   if(bingoEdit?.id===message.id){
