@@ -413,7 +413,22 @@ button,input,select,textarea{font-family:inherit}
 @media(max-width:850px){.bingo-columns{grid-template-columns:1fr}}
 .bingo-columns{--bingo-side-height:164px;--bingo-message-height:42px;--bingo-gap:14px}
 .bingo-stack{grid-template-rows:var(--bingo-side-height) var(--bingo-message-height) var(--bingo-side-height);gap:var(--bingo-gap)}
-.bingo-board-column{height:calc(2 * var(--bingo-side-height) + var(--bingo-message-height) + 2 * var(--bingo-gap))}
+.bingo-board-column { height: auto; min-height: calc(2 * var(--bingo-side-height) + var(--bingo-message-height) + 2 * var(--bingo-gap)); }
+.bingo-board-card .bingo-grid {
+ flex: none;
+ width: min(100%, 340px);
+ aspect-ratio: 1;
+ align-self: center;
+ grid-template-rows: repeat(5, minmax(0, 1fr));
+ gap: clamp(3px, 0.5vw, 5px);
+}
+.bingo-grid .field { min-height: 0; }
+@media (min-width: 851px) {
+ .bingo-stack { contain: size; grid-template-rows: minmax(0, 1fr) var(--bingo-message-height) minmax(0, 1fr); }
+}
+@media (max-width: 850px) {
+ .bingo-board-column { min-height: 0; }
+}
 .bingo-board-card,.bingo-fixed-card{min-height:0}
 .bingo-fixed-card{display:flex;flex-direction:column;overflow:hidden}
 .bingo-fixed-card .bingo-players,.bingo-fixed-card .bingo-log{flex:1;min-height:0;overflow:auto;max-height:none}
@@ -564,6 +579,22 @@ dialog::backdrop { background: #1a151875; }
 .assignment-toast p { white-space: pre-line; }
 .work-content.assignment-target { outline: 2px solid var(--accent); outline-offset: -3px; background: var(--accent-soft); }
 @media(max-width:540px) { .screen-notice-stack { right: 14px; bottom: 14px; } }
+.bingo-grid textarea.field {
+ display: block;
+ resize: none;
+ overflow: hidden;
+ white-space: pre;
+ line-height: 1.12;
+}
+
+.bingo-text-measure {
+ position: fixed;
+ inset: 0 auto auto 0;
+ visibility: hidden;
+ pointer-events: none;
+ line-height: 1.12;
+ white-space: pre;
+}
 </style>
 <div class="screen-notice-stack">
 <aside class="chat-toast assignment-toast" id="assignmentToast" aria-label="새 업무 배정 알림" hidden>
@@ -3321,13 +3352,77 @@ async function refreshBingo(){
  finally{if(session===bingoSession)bingoReading=false;}
 }
 
+const bingoTextMeasure=el('span','','bingo-text-measure');
+bingoTextMeasure.setAttribute('aria-hidden','true');
+document.body.append(bingoTextMeasure);
+const bingoCellSegmenter=new Intl.Segmenter('ko',{granularity:'grapheme'});
+function bingoCellText(value){
+ return value.replace(/[\r\n]/g,'');
+}
+function wrapBingoCell(value){
+ const lines=[];
+ let line='',count=0;
+ for(const {segment} of bingoCellSegmenter.segment(bingoCellText(value).slice(0,60))){
+  line+=segment;
+  if(++count===4){lines.push(line);line='';count=0;}
+ }
+ if(line)lines.push(line);
+ return lines.join('\n');
+}
+function updateBingoCellInput(input){
+ const offset=bingoCellText(input.value.slice(0,input.selectionStart)).length;
+ const wrapped=wrapBingoCell(input.value);
+ if(input.value!==wrapped){
+  input.value=wrapped;
+  let position=0,characters=0;
+  while(position<wrapped.length&&characters<offset){
+   if(wrapped[position]!=='\n')characters++;
+   position++;
+  }
+  input.setSelectionRange(position,position);
+ }
+ fitBingoCell(input);
+}
+function fitBingoCell(input){
+ if(!input.clientHeight)return;
+ const style=getComputedStyle(input);
+ const paddingBottom=parseFloat(style.paddingBottom);
+ const contentWidth=input.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+ const cellHeight=input.clientHeight;
+ const baseSize=16;
+ bingoTextMeasure.style.width=Math.max(1,contentWidth)+'px';
+ bingoTextMeasure.style.fontFamily=style.fontFamily;
+ bingoTextMeasure.style.fontWeight=style.fontWeight;
+ bingoTextMeasure.textContent=input.value||'\u00a0';
+ let size=baseSize;
+ bingoTextMeasure.style.fontSize=size+'px';
+ while(size>1&&(bingoTextMeasure.getBoundingClientRect().height+2*paddingBottom>cellHeight||
+  bingoTextMeasure.scrollWidth>contentWidth)){
+  size-=0.25;
+  bingoTextMeasure.style.fontSize=size+'px';
+ }
+ const textHeight=bingoTextMeasure.getBoundingClientRect().height;
+ input.style.fontSize=size+'px';
+ input.style.paddingBlockStart=Math.max(paddingBottom,(cellHeight-textHeight)/2)+'px';
+ if(document.activeElement!==input)input.scrollTop=0;
+}
 const bingoInputs=Array.from({length:25},(_,index)=>{
- const input=el('input','','field');
- input.type='text';input.maxLength=60;input.autocomplete='off';
+ const input=el('textarea','','field');
+ input.rows=1;input.wrap='off';input.autocomplete='off';
+ input.oninput=event=>{if(!event.isComposing)updateBingoCellInput(input);};
+ input.oncompositionend=()=>updateBingoCellInput(input);
+ input.onkeydown=event=>{
+  if(event.key==='Enter'&&!event.isComposing){
+   event.preventDefault();
+   input.blur();
+  }
+ };
  input.setAttribute('aria-label',(Math.floor(index/5)+1)+'행 '+(index%5+1)+'열');
- input.onchange=()=>void editBingo('cell',{index,text:input.value});
+ input.onchange=()=>void editBingo('cell',{index,text:bingoCellText(input.value)});
  get('bingoBoard').append(input);return input;
 });
+const bingoGridObserver=new ResizeObserver(()=>bingoInputs.forEach(fitBingoCell));
+bingoGridObserver.observe(get('bingoBoard'));
 get('bingoJoin').onclick=()=>void editBingo('join');
 get('bingoLeave').onclick=()=>void editBingo('leave');
 get('bingoPassHost').onclick=()=>{
@@ -3440,7 +3535,11 @@ function renderBingo(){
  get('bingoBoard').hidden=!me;get('bingoCallForm').hidden=!me;
  bingoInputs.forEach((input,index)=>{
   const value=me?.board[index]??'';
-  if(document.activeElement!==input||phase!=='input')input.value=value;
+  const wrapped=wrapBingoCell(value);
+  if((document.activeElement!==input||phase!=='input')&&input.value!==wrapped){
+   input.value=wrapped;
+   fitBingoCell(input);
+  }
   input.readOnly=phase!=='input'||!me;
   input.dataset.tone=!me||waiting?'':score.duplicates.has(index)?'duplicate':phase==='input'?'':score.inLine.has(index)?'line':score.marked.has(index)?'marked':!bingoWordKey(value)?'empty':'locked';
  });
