@@ -723,6 +723,384 @@ dialog::backdrop { background: #183c2c75; }
   .sidebar .brand { padding-bottom: 9px; }
 }
 </style>
+<style id="themeYellow" media="not all">/* Yellow theme. */
+:root {
+  --paper: #faf8f0;
+  --project-surface: #faf8f0;
+  --surface: #fff;
+  --line: #e9e0c9;
+  --ink: #342c1d;
+  --muted: #6c604b;
+  --accent: #805600;
+  --accent-hover: #644400;
+  --accent-soft: #fff4d6;
+  --card-shadow: 0 3px 12px #1a111008;
+  background: radial-gradient(ellipse at 24% 4%, #f6f0dc, #ece2c5 76%);
+}
+.app {
+  --project-surface: var(--paper);
+  border-color: #fff;
+  border-radius: 26px;
+  box-shadow: 0 18px 52px #26212619;
+}
+.sidebar {
+  background: #302b22;
+  color: #f3efed;
+  border-color: #453b2c;
+  border-radius: 22px;
+}
+.sidebar .brand {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 3px 22px;
+  font-size: 21px;
+  letter-spacing: .055em;
+  color: #fff;
+}
+.sidebar .brand::before {
+  content: "";
+  flex: 0 0 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: linear-gradient(#fff 0 0) 10px 10px / 5px 13px no-repeat,
+              linear-gradient(#fff 0 0) 18px 10px / 5px 9px no-repeat,
+              #805600;
+}
+.sidebar .demo-switch label, .sidebar h2 { color: #d7ceca; }
+.sidebar .demo-switch .field {
+  background: #3e3628;
+  border-color: #66573b;
+  color-scheme: dark;
+  color: #fff;
+}
+.sidebar .project { border: 1px solid transparent; border-radius: 10px; }
+.sidebar .project:hover { background: #4d402c; }
+.sidebar .selected-project .current-project {
+  background: #544324;
+  color: #fff1c3;
+  border: 1px solid #8a7040;
+  border-radius: 10px;
+  padding: 9px;
+}
+.selected-project::after { display: none; }
+.sidebar .menu-divider { background: #64563e; }
+.sidebar .menu-graphic { color: #e6ddda; }
+.sidebar .current-project .menu-graphic { color: #ffdb77; }
+.board-new { background: #ffdf86; color: #593e00; }
+.top .account { background: var(--accent-soft); color: #694900; }
+#studioView .top h1, #boardView .top h1, .studio-project-title,
+.studio-team summary, .studio-team-group > h2, .studio-metric strong { color: var(--ink); }
+.studio-ratio, .studio-owner .text-button, .text-button, a { color: #725000; }
+.studio-owner p, .studio-deadline-list p, .studio-team-name,
+.team-chat-meta, .team-chat-receipt, label, .filters label { color: var(--muted); }
+.btn, .field, .status-select.badge { border-color: #dfdcda; }
+.btn:not(:disabled):hover { background: var(--accent-soft); border-color: #d2b56a; }
+.btn.primary:not(:disabled):hover, .btn.primary:not(:disabled):active { background: var(--accent-hover); }
+.btn[aria-pressed=true] { background: var(--accent-soft); border-color: #c8ab60; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .work-content:focus-visible {
+  outline-color: #a97a17;
+}
+.studio-progress, .utility-card, .table-wrap, .detail, .resource-card, .suggestion-card, .login {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--card-shadow);
+}
+.studio-track { background: #f1e3b5; }
+.studio-fill { background: linear-gradient(90deg, #8e610f, #d5aa4d); }
+.studio-metric, .studio-owner { border-color: var(--line); }
+.studio-metric { background: #fbfaf9; color: var(--muted); }
+.studio-team, .studio-team-group + .studio-team-group { border-color: var(--line); }
+.overview .overview-notice, .overview .overview-memo {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.overview .overview-unread, .bingo-message, .race-round {
+  background: var(--accent-soft);
+  border-color: #e9d7a1;
+  color: #694900;
+}
+.tasks th, .leave-table th, .server-index-table th, .childcare-table .childcare-age-row th {
+  background: #f3eddd;
+  border-color: var(--line);
+  color: #484144;
+}
+.tasks td:not(:last-child), .tasks th:not(:last-child) { border-inline-end-color: var(--line); }
+.tasks tr:nth-child(even):not([data-active=true]):not([data-completed=true]), .server-index-table tbody tr:nth-child(even) {
+  background: #fcfbfa;
+}
+.tasks tr[data-active=true]:not([data-completed=true]) { background: var(--accent-soft); }
+.field[readonly], .team-chat-log, .suggestion-comment, .childcare-count,
+.childcare-legal-grid > div, .bingo-summary > div {
+  background: #f8f3e7;
+  border-color: var(--line);
+}
+.childcare-legal-grid dd { color: var(--ink); }
+.childcare-capacity-total, .childcare-table tfoot { background: var(--accent-soft); }
+.team-chat-message[data-mine=true] { background: var(--accent-soft); }
+.message { --chat-message-bg: #f7f5f4; --chat-message-edge: #d6c7bf; }
+.chat-toast { background: #fffaf0; border-color: #e6d39d; color: var(--ink); }
+#bingoTopicCard[data-active=true] { background: var(--accent-soft); border-color: #d9bb72; }
+#bingoTopicCard[data-active=true] #bingoTopic { color: #624100; }
+dialog::backdrop { background: #1a151875; }
+@media (max-width: 690px) {
+  .app { border-radius: 0; }
+  .sidebar { border-radius: 15px; }
+  .sidebar .brand { padding-bottom: 9px; }
+}
+</style>
+<style id="themeBlue" media="not all">/* Blue theme. */
+:root {
+  --paper: #f4f7fb;
+  --project-surface: #f4f7fb;
+  --surface: #fff;
+  --line: #dfe8f2;
+  --ink: #263244;
+  --muted: #506179;
+  --accent: #25558d;
+  --accent-hover: #1c4172;
+  --accent-soft: #eaf2fc;
+  --card-shadow: 0 3px 12px #1a111008;
+  background: radial-gradient(ellipse at 24% 4%, #eff4fb, #dae5f3 76%);
+}
+.app {
+  --project-surface: var(--paper);
+  border-color: #fff;
+  border-radius: 26px;
+  box-shadow: 0 18px 52px #26212619;
+}
+.sidebar {
+  background: #202d42;
+  color: #f3efed;
+  border-color: #2e4058;
+  border-radius: 22px;
+}
+.sidebar .brand {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 3px 22px;
+  font-size: 21px;
+  letter-spacing: .055em;
+  color: #fff;
+}
+.sidebar .brand::before {
+  content: "";
+  flex: 0 0 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: linear-gradient(#fff 0 0) 10px 10px / 5px 13px no-repeat,
+              linear-gradient(#fff 0 0) 18px 10px / 5px 9px no-repeat,
+              #25558d;
+}
+.sidebar .demo-switch label, .sidebar h2 { color: #d7ceca; }
+.sidebar .demo-switch .field {
+  background: #2a3b52;
+  border-color: #536b8b;
+  color-scheme: dark;
+  color: #fff;
+}
+.sidebar .project { border: 1px solid transparent; border-radius: 10px; }
+.sidebar .project:hover { background: #344861; }
+.sidebar .selected-project .current-project {
+  background: #364f70;
+  color: #dfedff;
+  border: 1px solid #597ca7;
+  border-radius: 10px;
+  padding: 9px;
+}
+.selected-project::after { display: none; }
+.sidebar .menu-divider { background: #455c78; }
+.sidebar .menu-graphic { color: #e6ddda; }
+.sidebar .current-project .menu-graphic { color: #abd1ff; }
+.board-new { background: #c7dfff; color: #183b63; }
+.top .account { background: var(--accent-soft); color: #204671; }
+#studioView .top h1, #boardView .top h1, .studio-project-title,
+.studio-team summary, .studio-team-group > h2, .studio-metric strong { color: var(--ink); }
+.studio-ratio, .studio-owner .text-button, .text-button, a { color: #235285; }
+.studio-owner p, .studio-deadline-list p, .studio-team-name,
+.team-chat-meta, .team-chat-receipt, label, .filters label { color: var(--muted); }
+.btn, .field, .status-select.badge { border-color: #dfdcda; }
+.btn:not(:disabled):hover { background: var(--accent-soft); border-color: #9eb9d8; }
+.btn.primary:not(:disabled):hover, .btn.primary:not(:disabled):active { background: var(--accent-hover); }
+.btn[aria-pressed=true] { background: var(--accent-soft); border-color: #93b0d4; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .work-content:focus-visible {
+  outline-color: #4d7fb8;
+}
+.studio-progress, .utility-card, .table-wrap, .detail, .resource-card, .suggestion-card, .login {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--card-shadow);
+}
+.studio-track { background: #dce9f7; }
+.studio-fill { background: linear-gradient(90deg, #2b5b94, #759ed0); }
+.studio-metric, .studio-owner { border-color: var(--line); }
+.studio-metric { background: #fbfaf9; color: var(--muted); }
+.studio-team, .studio-team-group + .studio-team-group { border-color: var(--line); }
+.overview .overview-notice, .overview .overview-memo {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.overview .overview-unread, .bingo-message, .race-round {
+  background: var(--accent-soft);
+  border-color: #cfdef1;
+  color: #204671;
+}
+.tasks th, .leave-table th, .server-index-table th, .childcare-table .childcare-age-row th {
+  background: #edf2f8;
+  border-color: var(--line);
+  color: #484144;
+}
+.tasks td:not(:last-child), .tasks th:not(:last-child) { border-inline-end-color: var(--line); }
+.tasks tr:nth-child(even):not([data-active=true]):not([data-completed=true]), .server-index-table tbody tr:nth-child(even) {
+  background: #fcfbfa;
+}
+.tasks tr[data-active=true]:not([data-completed=true]) { background: var(--accent-soft); }
+.field[readonly], .team-chat-log, .suggestion-comment, .childcare-count,
+.childcare-legal-grid > div, .bingo-summary > div {
+  background: #f1f5fa;
+  border-color: var(--line);
+}
+.childcare-legal-grid dd { color: var(--ink); }
+.childcare-capacity-total, .childcare-table tfoot { background: var(--accent-soft); }
+.team-chat-message[data-mine=true] { background: var(--accent-soft); }
+.message { --chat-message-bg: #f7f5f4; --chat-message-edge: #d6c7bf; }
+.chat-toast { background: #f5f9ff; border-color: #c7d9ef; color: var(--ink); }
+#bingoTopicCard[data-active=true] { background: var(--accent-soft); border-color: #9cbce3; }
+#bingoTopicCard[data-active=true] #bingoTopic { color: #1f497a; }
+dialog::backdrop { background: #1a151875; }
+@media (max-width: 690px) {
+  .app { border-radius: 0; }
+  .sidebar { border-radius: 15px; }
+  .sidebar .brand { padding-bottom: 9px; }
+}
+</style>
+<style id="themeBlack" media="not all">/* Black theme. */
+:root {
+  --paper: #f3f4f5;
+  --project-surface: #f3f4f5;
+  --surface: #fff;
+  --line: #dfe1e3;
+  --ink: #25282d;
+  --muted: #585e65;
+  --accent: #33383f;
+  --accent-hover: #20242b;
+  --accent-soft: #e9ebed;
+  --card-shadow: 0 3px 12px #1a111008;
+  background: radial-gradient(ellipse at 24% 4%, #ededee, #d9dade 76%);
+}
+.app {
+  --project-surface: var(--paper);
+  border-color: #fff;
+  border-radius: 26px;
+  box-shadow: 0 18px 52px #26212619;
+}
+.sidebar {
+  background: #141619;
+  color: #f3efed;
+  border-color: #23262a;
+  border-radius: 22px;
+}
+.sidebar .brand {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 3px 22px;
+  font-size: 21px;
+  letter-spacing: .055em;
+  color: #fff;
+}
+.sidebar .brand::before {
+  content: "";
+  flex: 0 0 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: linear-gradient(#fff 0 0) 10px 10px / 5px 13px no-repeat,
+              linear-gradient(#fff 0 0) 18px 10px / 5px 9px no-repeat,
+              #33383f;
+}
+.sidebar .demo-switch label, .sidebar h2 { color: #d7ceca; }
+.sidebar .demo-switch .field {
+  background: #202327;
+  border-color: #4a4e56;
+  color-scheme: dark;
+  color: #fff;
+}
+.sidebar .project { border: 1px solid transparent; border-radius: 10px; }
+.sidebar .project:hover { background: #2b2e33; }
+.sidebar .selected-project .current-project {
+  background: #383c42;
+  color: #f3f4f5;
+  border: 1px solid #666c74;
+  border-radius: 10px;
+  padding: 9px;
+}
+.selected-project::after { display: none; }
+.sidebar .menu-divider { background: #454950; }
+.sidebar .menu-graphic { color: #e6ddda; }
+.sidebar .current-project .menu-graphic { color: #dfe3e7; }
+.board-new { background: #e2e5e8; color: #262b31; }
+.top .account { background: var(--accent-soft); color: #33383e; }
+#studioView .top h1, #boardView .top h1, .studio-project-title,
+.studio-team summary, .studio-team-group > h2, .studio-metric strong { color: var(--ink); }
+.studio-ratio, .studio-owner .text-button, .text-button, a { color: #30363c; }
+.studio-owner p, .studio-deadline-list p, .studio-team-name,
+.team-chat-meta, .team-chat-receipt, label, .filters label { color: var(--muted); }
+.btn, .field, .status-select.badge { border-color: #dfdcda; }
+.btn:not(:disabled):hover { background: var(--accent-soft); border-color: #a9afb8; }
+.btn.primary:not(:disabled):hover, .btn.primary:not(:disabled):active { background: var(--accent-hover); }
+.btn[aria-pressed=true] { background: var(--accent-soft); border-color: #a6aeb6; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .work-content:focus-visible {
+  outline-color: #686f77;
+}
+.studio-progress, .utility-card, .table-wrap, .detail, .resource-card, .suggestion-card, .login {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--card-shadow);
+}
+.studio-track { background: #e2e5e8; }
+.studio-fill { background: linear-gradient(90deg, #3a4047, #777f88); }
+.studio-metric, .studio-owner { border-color: var(--line); }
+.studio-metric { background: #fbfaf9; color: var(--muted); }
+.studio-team, .studio-team-group + .studio-team-group { border-color: var(--line); }
+.overview .overview-notice, .overview .overview-memo {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.overview .overview-unread, .bingo-message, .race-round {
+  background: var(--accent-soft);
+  border-color: #d9dde0;
+  color: #33383e;
+}
+.tasks th, .leave-table th, .server-index-table th, .childcare-table .childcare-age-row th {
+  background: #eaebed;
+  border-color: var(--line);
+  color: #484144;
+}
+.tasks td:not(:last-child), .tasks th:not(:last-child) { border-inline-end-color: var(--line); }
+.tasks tr:nth-child(even):not([data-active=true]):not([data-completed=true]), .server-index-table tbody tr:nth-child(even) {
+  background: #fcfbfa;
+}
+.tasks tr[data-active=true]:not([data-completed=true]) { background: var(--accent-soft); }
+.field[readonly], .team-chat-log, .suggestion-comment, .childcare-count,
+.childcare-legal-grid > div, .bingo-summary > div {
+  background: #eff0f1;
+  border-color: var(--line);
+}
+.childcare-legal-grid dd { color: var(--ink); }
+.childcare-capacity-total, .childcare-table tfoot { background: var(--accent-soft); }
+.team-chat-message[data-mine=true] { background: var(--accent-soft); }
+.message { --chat-message-bg: #f7f5f4; --chat-message-edge: #d6c7bf; }
+.chat-toast { background: #f8f9fa; border-color: #cdd1d6; color: var(--ink); }
+#bingoTopicCard[data-active=true] { background: var(--accent-soft); border-color: #afb7c0; }
+#bingoTopicCard[data-active=true] #bingoTopic { color: #292e34; }
+dialog::backdrop { background: #1a151875; }
+@media (max-width: 690px) {
+  .app { border-radius: 0; }
+  .sidebar { border-radius: 15px; }
+  .sidebar .brand { padding-bottom: 9px; }
+}
+</style>
 <style>
 .theme-switch { margin-top: 14px; }
 .theme-switch label { font-size: 13px; font-weight: 700; margin: 0 0 5px; color: var(--muted); }
@@ -1093,7 +1471,7 @@ dialog::backdrop { background: #183c2c75; }
 <dialog id="nicknameDialog" aria-labelledby="nicknameHeading">
 <form id="nicknameForm"><h2 id="nicknameHeading">닉네임 설정</h2>
 <label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
-<div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기존 · 검정 / 주황</option><option value="green">숲색 / 세이지</option></select></div>
+<div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기존 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option></select></div>
 <p class="feedback" id="nicknameError" role="status"></p>
 <div class="actions"><button class="btn" id="nicknameCancel" type="button">취소</button><button class="btn primary" id="nicknameSave">저장</button></div>
 </form></dialog>
@@ -3959,18 +4337,18 @@ get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalenda
 
 (() => {
  const key='project-studio-color-theme';
- const orange=document.getElementById('themeOrange');
- const green=document.getElementById('themeGreen');
  const selector=document.getElementById('themePreference');
+ const styles=new Map(Array.from(selector.options,({value})=>[
+  value,document.getElementById('theme'+value[0].toUpperCase()+value.slice(1))
+ ]));
  const apply=value=>{
-  orange.media=value==='orange'?'all':'not all';
-  green.media=value==='green'?'all':'not all';
+  for(const [name,style] of styles)style.media=name===value?'all':'not all';
   selector.value=value;
  };
  let stored='orange';
  try{
   const value=localStorage.getItem(key);
-  if(['orange','green'].includes(value))stored=value;
+  if(styles.has(value))stored=value;
  }catch{}
  apply(stored);
  selector.addEventListener('change',()=>{
