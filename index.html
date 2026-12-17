@@ -262,7 +262,7 @@ button,input,select,textarea{font-family:inherit}
 .race-finale{position:relative;isolation:isolate;overflow:hidden;margin:12px auto;padding:20px 45px;max-width:650px;text-align:center;background:#fff4d3;border:1px solid #f2e2b1;border-radius:16px;color:#664512}
 .race-finale h2{position:relative;font-size:clamp(22px,4vw,34px);overflow-wrap:anywhere}
 .race-finale p{position:relative;margin-top:5px;font-weight:700}
-#raceSparks{position:absolute;inset:0;pointer-events:none;z-index:-1}
+#raceSparks,#bingoSparks{position:absolute;inset:0;pointer-events:none;z-index:-1}
 .race-spark{position:absolute;left:var(--spark-left);top:50%;width:6px;height:6px;border-radius:50%;background:var(--spark-color);opacity:0;animation:race-firework 2.4s ease-out infinite}
 @keyframes race-firework{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}10%{opacity:1}36%{opacity:.75}53%,100%{transform:translate(var(--spark-x),var(--spark-y)) scale(.8);opacity:0}}
 @media(prefers-reduced-motion:reduce){.race-spark{animation:none;opacity:.7;transform:translate(var(--spark-x),var(--spark-y))}}
@@ -393,6 +393,29 @@ button,input,select,textarea{font-family:inherit}
 .server-index-table td:not(:nth-child(3)){white-space:nowrap}
 .server-index-table td:nth-child(3){width:100%;overflow-wrap:anywhere}
 .server-index-more{margin-top:10px}
+.bingo-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bingo-summary>div{background:#e9f2eb;border:1px solid var(--line);border-radius:10px;padding:9px 12px;overflow-wrap:anywhere}
+.bingo-summary span,.bingo-summary strong{display:block}.bingo-summary span{font-size:13px;color:var(--muted)}.bingo-summary strong{margin-top:4px}
+.bingo-message{margin:10px 0;color:#285142}.bingo-columns{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.bingo-board-column,.bingo-board-card{display:flex;flex-direction:column;min-width:0}
+.bingo-board-card,.bingo-board-card .bingo-grid{flex:1}
+.bingo-stack{display:grid;gap:14px}.bingo-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bingo-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(47px,1fr);gap:5px;margin-top:12px}
+.bingo-grid .field{width:100%;min-width:0;height:100%;min-height:47px;padding:4px;text-align:center;background:#fff}
+.bingo-grid .field[data-tone="locked"]{background:#e2eef9}.bingo-grid .field[data-tone="empty"]{background:#eceeed}
+.bingo-grid .field[data-tone="duplicate"]{background:#f9d8d5;color:#78312d}.bingo-grid .field[data-tone="marked"]{background:#faebad}
+.bingo-grid .field[data-tone="line"]{background:#c3e1c8;color:#214c33;font-weight:750}
+.bingo-call,.bingo-settings{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.bingo-settings{grid-template-columns:1fr 1fr}
+.bingo-start{margin-top:8px}.bingo-players{margin:8px 0;padding-inline-start:20px}.bingo-players li{padding:3px 0}
+.bingo-log{overflow:auto;max-height:300px;margin-top:8px}.bingo-log .leave-table{min-width:300px}
+@media(max-width:850px){.bingo-columns{grid-template-columns:1fr}.bingo-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bingo-columns{--bingo-players-height:220px;--bingo-log-height:268px;--bingo-gap:14px}
+.bingo-stack{grid-template-rows:var(--bingo-players-height) var(--bingo-log-height);gap:var(--bingo-gap)}
+.bingo-board-column{height:calc(var(--bingo-players-height) + var(--bingo-log-height) + var(--bingo-gap))}
+.bingo-board-card,.bingo-fixed-card{min-height:0}
+.bingo-fixed-card{display:flex;flex-direction:column;overflow:hidden}
+.bingo-fixed-card .bingo-players,.bingo-fixed-card .bingo-log{flex:1;min-height:0;overflow:auto;max-height:none}
+.bingo-settings-card{margin:0 0 14px}
 </style>
 <aside class="chat-toast" id="chatToast" aria-label="새 채팅 알림" hidden>
 <div role="status" aria-live="polite"><strong>새 업무 채팅</strong><p id="chatToastSummary"></p></div>
@@ -594,6 +617,41 @@ button,input,select,textarea{font-family:inherit}
  </form>
 </section>
 </main>
+<main id="bingoView" aria-labelledby="bingoHeading" hidden>
+<header class="top"><div><h1 id="bingoHeading">빙고게임</h1></div></header>
+<div class="bingo-summary">
+<div><span>상태</span><strong id="bingoPhase"></strong></div><div><span>주제</span><strong id="bingoTopic"></strong></div>
+<div><span>입력 남은 시간</span><strong id="bingoTimer"></strong></div><div><span>현재 차례</span><strong id="bingoTurn"></strong></div>
+</div>
+<p id="bingoMessage" class="bingo-message" role="status"></p><p id="bingoError" class="feedback" role="status"></p>
+<section class="race-finale" id="bingoFinale" aria-labelledby="bingoWinner" role="status" hidden><div id="bingoSparks" aria-hidden="true"></div><h2 id="bingoWinner"></h2><p id="bingoWinnerScore"></p></section>
+<form id="bingoSettings" class="utility-card bingo-settings-card" hidden><div class="bingo-settings">
+<div><label for="bingoMinutes">입력 제한시간 (분)</label><input class="field" id="bingoMinutes" type="number" min="1" max="5" value="5" required></div>
+<div><label for="bingoTarget">목표 빙고 수 (줄)</label><input class="field" id="bingoTarget" type="number" min="1" max="12" value="3" required></div></div>
+<label for="bingoTopics">주제 목록 (한 줄에 하나)</label><textarea class="field" id="bingoTopics" rows="3" required></textarea>
+<button class="btn primary bingo-start" type="submit">게임 시작</button></form>
+<div class="bingo-columns"><div class="bingo-board-column">
+<section class="utility-card bingo-board-card" aria-labelledby="bingoBoardHeading">
+<div class="bingo-section-head"><h2 id="bingoBoardHeading">내 빙고판</h2><span id="bingoMyScore" class="muted"></span></div>
+<p class="muted" id="bingoBoardHint"></p><div id="bingoBoard" class="bingo-grid"></div>
+<form id="bingoCallForm" class="bingo-call"><div><label for="bingoWord">호출할 단어</label><input id="bingoWord" class="field" maxlength="60" required></div><button class="btn primary" id="bingoCall" type="submit">호출</button></form>
+</section></div><div class="bingo-stack">
+<section class="utility-card bingo-fixed-card" aria-labelledby="bingoPlayersHeading">
+<div class="bingo-section-head"><h2 id="bingoPlayersHeading">참가자</h2><div class="actions"><button id="bingoJoin" class="btn" type="button">참가</button><button id="bingoLeave" class="btn" type="button" hidden>나가기</button><button id="bingoReset" class="btn" type="button" hidden>게임 초기화</button></div></div>
+<ul id="bingoPlayers" class="bingo-players"></ul>
+</section>
+<section class="utility-card bingo-fixed-card" aria-labelledby="bingoLogHeading"><h2 id="bingoLogHeading">호출 기록</h2>
+<div class="bingo-log"><table class="leave-table"><thead><tr><th scope="col">순서</th><th scope="col">호출자</th><th scope="col">단어</th><th scope="col">체크</th></tr></thead><tbody id="bingoLog"></tbody></table></div></section>
+</div></div>
+<section class="race-chat" aria-labelledby="bingoChatTitle">
+ <div class="race-chat-heading"><h2 id="bingoChatTitle">빙고게임 채팅</h2><button class="btn danger" id="bingoChatReset" type="button" hidden>채팅 초기화</button></div>
+ <div class="race-chat-log" id="bingoChatLog" role="log" aria-label="빙고게임 채팅 내역"></div>
+ <form class="race-chat-form" id="bingoChatForm">
+  <div><label for="bingoChatMessage">메시지</label><input class="field" id="bingoChatMessage" required maxlength="1000" placeholder="로그인 계정으로 메시지 보내기"></div>
+  <button class="btn primary">보내기</button>
+ </form>
+</section>
+</main>
 
 </div>
 <dialog id="teamChatEditDialog" aria-labelledby="teamChatEditHeading"><form id="teamChatEditForm">
@@ -715,6 +773,7 @@ const boardPages=[
  {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']},
  {key:'childcare',label:'보육실 면적 계산',icon:['M4 4h16v16H4z M4 11h16 M11 4v7 M11 15v5']},
  {key:'tools',label:'계산기 & 단위변환',icon:['M6 3h12v18H6z M9 7h6 M9 11h1m4 0h1m-6 3h1m4 0h1m-6 3h1m4 0h1']},
+ {key:'bingo',label:'빙고게임',icon:['M4 4h16v16H4z M4 9h16 M4 15h16 M9 4v16 M15 4v16']},
  {key:'racing',label:'초성게임',icon:['M6.5 7h11a3 3 0 0 1 2.9 2.4l1.1 5.1a2.3 2.3 0 0 1-3.8 2.2L15.8 15H8.2l-1.9 1.7a2.3 2.3 0 0 1-3.8-2.2l1.1-5.1A3 3 0 0 1 6.5 7Z','M6 11h4m-2-2v4m7.5-2h.01m2.5 2h.01']}
 ];
 const palette={
@@ -825,7 +884,7 @@ function clearSession(){
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
- get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
+ get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','teamChatEditDialog','studioProgressDialog'])if(get(id).open)get(id).close();
 }
@@ -997,6 +1056,8 @@ function menuItems(){
  const [serverIndex]=arranged.splice(serverIndexPosition,1);
  const gameIndex=arranged.findIndex(item=>item.page==='racing');
  arranged.splice(gameIndex,0,childcare,tools,serverIndex);
+ const [bingo]=arranged.splice(arranged.findIndex(item=>item.page==='bingo'),1);
+ arranged.push(bingo);
  return arranged;
 }
 function hasBoardAlert(page){
@@ -1046,6 +1107,8 @@ function showPage(page){
  get('serverIndexView').hidden=page!=='serverIndex';
  if(page==='serverIndex')void loadServerIndex();
  get('racingView').hidden=page!=='racing';
+ get('bingoView').hidden=page!=='bingo';
+ if(page==='bingo'){renderBingo();void refreshBingo();}
  get('toolsView').hidden=page!=='tools';
  get('childcareView').hidden=page!=='childcare';
  if(page==='leave')renderLeave();
@@ -1073,7 +1136,7 @@ function drawProjects(){
  const entries=[];
  if(role==='admin')entries.push({label:'전체 프로젝트 현황',page:'studioAll',icon:['M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z']});
  entries.push({label:'팀 프로젝트 현황',page:'studio',icon:['M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M20 21v-2a4 4 0 0 0-3-3.9 M17 3.2a4 4 0 0 1 0 7.6']});
- const group=page=>page==='projects'?'projects':page==='racing'?'racing':(['tools','childcare','serverIndex'].includes(page))?'tools':'shared';
+ const group=page=>page==='projects'?'projects':(page==='racing'||page==='bingo')?'racing':(['tools','childcare','serverIndex'].includes(page))?'tools':'shared';
  let previous='overview';
  for(const entry of menuItems()){
   if(entry.page==='divider'){if(entries.at(-1)?.page!=='divider')entries.push(entry);continue;}
@@ -2308,8 +2371,8 @@ async function raceAction(action,details={}){
   return false;
  }finally{if(epoch===raceEpoch)raceBusy=false;}
 }
-function showRaceFireworks(){
- const host=get('raceSparks'),colors=['#dba32d','#41a583','#df739b','#718dd0'];
+function showRaceFireworks(host=get('raceSparks')){
+ const colors=['#dba32d','#41a583','#df739b','#718dd0'];
  host.replaceChildren();
  for(const [burst,left] of ['15%','85%'].entries()){
   for(let i=0;i<13;i++){
@@ -2928,6 +2991,226 @@ get('serverIndexReset').onclick=()=>{
  get('serverIndexQuery').value='';get('serverIndexYear').value='';resetServerIndexLimit();get('serverIndexQuery').focus();
 };
 get('serverIndexMore').onclick=()=>{serverIndexLimit+=serverIndexPageSize;renderServerIndex();};
+
+
+const bingoMaxPlayers=8;
+const bingoTopicsDefault=['동물','한식','나라','과일','원소이름','직업','스포츠','라면','과자','악기','중식','일식','지하철역'];
+const bingoLines=Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>i*5+j))
+ .concat(Array.from({length:5},(_,i)=>Array.from({length:5},(_,j)=>j*5+i)),[[0,6,12,18,24],[4,8,12,16,20]]);
+const newBingo=()=>({players:[],topics:bingoTopicsDefault,minutes:5,target:3,topic:'',deadline:null,turn:0,calls:[],winners:[]});
+let bingoGame=newBingo(),bingoRevision=-1,bingoOffset=0,bingoSession=0,bingoPending=Promise.resolve(),bingoReading=false;
+let bingoRendered='',bingoChatRendered='',bingoLogRendered='',bingoEdit=null;
+function bingoRead(){return bingoGame;}
+function resetBingoSession(){
+ bingoSession++;bingoRevision=-1;bingoOffset=0;bingoGame=newBingo();bingoPending=Promise.resolve();bingoReading=false;
+ bingoRendered='';bingoChatRendered='';bingoLogRendered='';bingoEdit=null;
+ get('bingoChatMessage').value='';get('bingoWord').value='';get('bingoError').textContent='';
+ get('bingoFinale').hidden=true;get('bingoSparks').replaceChildren();
+}
+function bingoPhase(game,now=Date.now()+bingoOffset){
+ if(!game.deadline)return 'waiting';
+ if(game.winners.length)return 'finished';
+ return now<Date.parse(game.deadline)?'input':'playing';
+}
+function bingoWordKey(word){return word.replace(/\s+/g,'').toLowerCase();}
+function analyzeBingo(board,called){
+ const seen=new Set(),duplicates=new Set(),marked=new Set(),inLine=new Set();
+ board.forEach((word,index)=>{
+  const key=bingoWordKey(word);
+  if(!key)return;
+  if(seen.has(key)){duplicates.add(index);return;}
+  seen.add(key);
+  if(called.has(key))marked.add(index);
+ });
+ const lines=bingoLines.filter(line=>line.every(index=>marked.has(index)));
+ for(const line of lines)for(const index of line)inLine.add(index);
+ return {duplicates,marked,inLine,lines:lines.length};
+}
+
+const bingoErrors={
+ BINGO_JOIN_UNAVAILABLE:'게임이 진행 중이거나 참가자가 8명입니다.',
+ BINGO_GAME_RUNNING:'게임이 이미 진행 중입니다.',
+ BINGO_HOST_REQUIRED:'방장만 게임을 설정할 수 있습니다.',
+ BINGO_MORE_PLAYERS:'2명 이상 참가해야 게임을 시작할 수 있습니다.',
+ BINGO_INVALID_SETTINGS:'입력 시간, 목표 줄 수와 주제 목록을 확인해 주세요.',
+ BINGO_INPUT_CLOSED:'빙고판 입력 시간이 끝났습니다.',
+ BINGO_WRONG_TURN:'본인의 차례에만 호출할 수 있습니다.',
+ BINGO_EMPTY_WORD:'호출할 단어를 입력해 주세요.',
+ BINGO_DUPLICATE_WORD:'이미 호출된 단어입니다.',
+ BINGO_ADMIN_REQUIRED:'관리자만 채팅을 초기화할 수 있습니다.',
+ BINGO_CHAT_AUTHOR_REQUIRED:'본인의 메시지만 수정하거나 삭제할 수 있습니다.'
+};
+async function requestBingo(action,details,session){
+ const sent=Date.now();
+ const {data,error}=await client.rpc('play_work_board_bingo',{action,details});
+ if(session!==bingoSession)return false;
+ if(error||!data)throw error??new Error('Bingo unavailable');
+ if(data.revision>=bingoRevision){
+  if(data.serverNow)bingoOffset=Date.parse(data.serverNow)-(sent+Date.now())/2;
+  if(data.game){bingoRevision=data.revision;bingoGame=data.game;}
+  renderBingo();
+ }
+ return true;
+}
+function editBingo(action,details={}){
+ const session=bingoSession;
+ const send=async()=>{
+  if(!user||session!==bingoSession)return false;
+  try{
+   const ok=await requestBingo(action,details,session);
+   if(ok)get('bingoError').textContent='';
+   return ok;
+  }catch(error){
+   if(session===bingoSession)get('bingoError').textContent=bingoErrors[error.message]??'빙고게임에 연결하지 못했습니다. 다시 시도해 주세요.';
+   return false;
+  }
+ };
+ const pending=bingoPending.then(send);bingoPending=pending;return pending;
+}
+async function refreshBingo(){
+ if(!user||activePage!=='bingo'||document.hidden||bingoReading)return;
+ const session=bingoSession;
+ bingoReading=true;
+ try{await requestBingo('read',{revision:bingoRevision},session);}
+ catch(error){if(session===bingoSession&&bingoRevision<0)get('bingoError').textContent='빙고게임을 불러오지 못했습니다.';}
+ finally{if(session===bingoSession)bingoReading=false;}
+}
+
+const bingoInputs=Array.from({length:25},(_,index)=>{
+ const input=el('input','','field');
+ input.type='text';input.maxLength=60;input.autocomplete='off';
+ input.setAttribute('aria-label',(Math.floor(index/5)+1)+'행 '+(index%5+1)+'열');
+ input.onchange=()=>void editBingo('cell',{index,text:input.value});
+ get('bingoBoard').append(input);return input;
+});
+get('bingoJoin').onclick=()=>void editBingo('join');
+get('bingoLeave').onclick=()=>void editBingo('leave');
+get('bingoSettings').onsubmit=event=>{
+ event.preventDefault();
+ const minutes=get('bingoMinutes').valueAsNumber,target=get('bingoTarget').valueAsNumber;
+ const topics=get('bingoTopics').value.split(/\n/).map(value=>value.trim()).filter(Boolean);
+ void editBingo('start',{minutes,target,topics});
+};
+get('bingoReset').onclick=()=>{
+ if(window.confirm('빙고판과 호출 기록을 초기화할까요?'))void editBingo('reset');
+};
+get('bingoCallForm').onsubmit=async event=>{
+ event.preventDefault();const field=get('bingoWord');
+ if(await editBingo('call',{text:field.value}))field.value='';
+};
+const bingoChatAction=(action,details)=>editBingo(action,details);
+get('bingoChatForm').onsubmit=async event=>{
+ event.preventDefault();const field=get('bingoChatMessage'),text=field.value.trim();
+ if(text&&await bingoChatAction('chat',{text})){field.value='';renderBingoChat(true);field.focus();}
+};
+get('bingoChatReset').onclick=async()=>{
+ if(role!=='admin'||!window.confirm('빙고게임 채팅 전체를 초기화할까요?'))return;
+ if(await bingoChatAction('chat_clear'))bingoEdit=null;
+};
+function renderBingoChat(force=false){
+ const log=get('bingoChatLog'),messages=bingoRead().chat??[];
+ const signature=JSON.stringify([user?.id,messages]);
+ if(!force&&signature===bingoChatRendered)return;
+ bingoChatRendered=signature;
+ const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<50;
+ const colors=chatAuthorColors(messages);
+ get('bingoChatReset').hidden=role!=='admin';get('bingoChatReset').disabled=!messages.length;
+ if(bingoEdit&&!messages.some(message=>message.id===bingoEdit.id&&message.authorId===user?.id))bingoEdit=null;
+ log.replaceChildren(...messages.map(message=>{
+  const bubble=el('article','','message'),body=el('p');
+  const [background,edge]=colors.get(message.authorId);
+  bubble.style.setProperty('--chat-message-bg',background);bubble.style.setProperty('--chat-message-edge',edge);
+  appendLinks(body,message.text);
+  bubble.append(el('strong',message.name),el('time',raceDate.format(new Date(message.time))),body);
+  if(message.editedAt)bubble.append(el('time','수정 '+raceDate.format(new Date(message.editedAt)),'chat-edited-time'));
+  if(message.authorId!==user?.id)return bubble;
+  if(bingoEdit?.id===message.id){
+   const form=el('form','','chat-message-editor'),input=el('textarea','','field'),actions=el('div','','chat-message-actions');
+   input.rows=2;input.required=true;input.maxLength=1000;input.value=bingoEdit.text;
+   input.setAttribute('aria-label','채팅 내용 수정');input.oninput=()=>{if(bingoEdit)bingoEdit.text=input.value;};
+   actions.append(button('취소',()=>{bingoEdit=null;renderBingoChat(true);}),el('button','저장','btn primary'));
+   form.append(input,actions);body.hidden=true;bubble.append(form);
+   form.onsubmit=async e=>{
+    e.preventDefault();const text=input.value.trim();if(!text)return;
+    if(await bingoChatAction('chat_edit',{id:message.id,text})){bingoEdit=null;renderBingoChat(true);}
+   };
+  }else{
+   const actions=el('div','','chat-message-actions chat-compact-actions');
+   actions.append(button('수정',()=>{
+    bingoEdit={id:message.id,text:message.text};renderBingoChat(true);
+    get('bingoChatLog').querySelector('.chat-message-editor textarea')?.focus();
+   }),button('삭제',async()=>{
+    if(window.confirm('이 채팅 메시지를 삭제할까요?'))await bingoChatAction('chat_delete',{id:message.id});
+   },'btn danger'));
+   bubble.append(actions);
+  }
+  return bubble;
+ }));
+ if(!messages.length)log.append(el('p','아직 채팅 메시지가 없습니다.','muted'));
+ if(!bingoEdit&&(atEnd||force))log.scrollTop=log.scrollHeight;
+}
+
+function renderBingo(){
+ if(!user||activePage!=='bingo')return;
+ renderBingoChat();
+ const game=bingoRead(),phase=bingoPhase(game),id=user.id;
+ const remain=phase==='input'?Math.max(0,Math.ceil((Date.parse(game.deadline)-Date.now()-bingoOffset)/1000)):0;
+ const timer=phase==='input'?Math.floor(remain/60)+':'+String(remain%60).padStart(2,'0'):'—';
+ if(get('bingoTimer').textContent!==timer)get('bingoTimer').textContent=timer;
+ const signature=JSON.stringify([id,phase,game]);
+ if(signature===bingoRendered)return;
+ bingoRendered=signature;
+ const me=game.players.find(player=>player.id===id);
+ const host=game.players[0]?.id===id,waiting=phase==='waiting',current=phase==='playing'?game.players[game.turn]:null;
+ const called=new Set(game.calls.map(call=>call.key));
+ const score=me?analyzeBingo(me.board,called):null;
+ get('bingoPhase').textContent={waiting:'대기',input:'입력 중',playing:'진행 중',finished:'종료'}[phase];
+ get('bingoTopic').textContent=game.topic||'—';get('bingoTurn').textContent=current?.name||'—';
+ const finale=get('bingoFinale'),finished=phase==='finished';
+ get('bingoMessage').hidden=finished;
+ get('bingoMessage').textContent={waiting:'2~8명이 참가한 뒤 방장이 게임을 시작합니다.',input:'주제에 맞는 단어로 내 빙고판을 채우세요.',playing:current?.name+'님 차례입니다.',finished:''}[phase];
+ if(finished){
+  get('bingoWinner').textContent=(game.winners.length>1?'공동 우승 · ':'우승 · ')+game.winners.join(', ');
+  const best=Math.max(...game.players.map(player=>player.lines));
+  get('bingoWinnerScore').textContent=best+'줄';
+  if(finale.hidden)showRaceFireworks(get('bingoSparks'));
+ }else if(!finale.hidden)get('bingoSparks').replaceChildren();
+ finale.hidden=!finished;
+ get('bingoMyScore').textContent=me?score.lines+'줄 / 목표 '+game.target+'줄':'';
+ get('bingoBoardHint').textContent=me?'다른 참가자의 빙고판은 각자의 화면에서 봅니다.':'참가하면 내 빙고판을 입력할 수 있습니다.';
+ get('bingoBoard').hidden=!me;get('bingoCallForm').hidden=!me;
+ bingoInputs.forEach((input,index)=>{
+  const value=me?.board[index]??'';
+  if(document.activeElement!==input||phase!=='input')input.value=value;
+  input.readOnly=phase!=='input'||!me;
+  input.dataset.tone=!me||waiting?'':score.duplicates.has(index)?'duplicate':phase==='input'?'':score.inLine.has(index)?'line':score.marked.has(index)?'marked':!bingoWordKey(value)?'empty':'locked';
+ });
+ get('bingoWord').disabled=current?.id!==id;get('bingoCall').disabled=current?.id!==id;
+ get('bingoJoin').hidden=Boolean(me)||!waiting;get('bingoJoin').disabled=game.players.length>=bingoMaxPlayers;
+ get('bingoLeave').hidden=!me||!waiting;get('bingoReset').hidden=!host||waiting;
+ const settings=get('bingoSettings');
+ if(settings.hidden&&host&&waiting){
+  get('bingoMinutes').value=game.minutes;get('bingoTarget').value=game.target;
+  get('bingoTopics').value=game.topics.join('\n');
+ }
+ settings.hidden=!host||!waiting;
+ get('bingoPlayers').replaceChildren(...game.players.map((player,index)=>el('li',
+  player.name+(index===0?' · 방장':'')+' · '+player.lines+'줄')));
+ const logSignature=JSON.stringify(game.calls);
+ if(logSignature===bingoLogRendered)return;
+ const log=get('bingoLog').closest('.bingo-log');
+ const atEnd=!bingoLogRendered||log.scrollHeight-log.scrollTop-log.clientHeight<50;
+ bingoLogRendered=logSignature;
+ const logRows=game.calls.slice(-100).map((call,index)=>{
+  const row=el('tr');row.append(...[game.calls.length-Math.min(game.calls.length,100)+index+1,call.caller,call.word,call.hits+'명'].map(value=>el('td',String(value))));return row;
+ });
+ if(!logRows.length){const row=el('tr'),cell=el('td','아직 호출된 단어가 없습니다.','muted');cell.colSpan=4;row.append(cell);logRows.push(row);}
+ get('bingoLog').replaceChildren(...logRows);
+ if(atEnd)log.scrollTop=log.scrollHeight;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshBingo();});
+setInterval(renderBingo,350);
+setInterval(()=>void refreshBingo(),1800);
 
 
 void init();
