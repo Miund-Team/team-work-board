@@ -480,6 +480,15 @@ button,input,select,textarea{font-family:inherit}
 #vendorView td[rowspan]{vertical-align:middle;border-bottom:1px solid var(--line,#e5e5e5)}
 #vendorView .vendor-row-actions{display:flex;justify-content:flex-end;gap:6px}
 #vendorView .vendor-row-actions .btn{min-height:28px;padding:2px 8px;font-size:12px;line-height:1.35}
+#calendarGuide{width:min(660px,94vw)}
+.calendar-guide-header p{margin-top:6px}
+.calendar-guide-steps{display:grid;gap:10px;margin:16px 0;padding-left:26px}
+.calendar-guide-steps li{padding:11px 14px;border:1px solid var(--line,#dedede);border-radius:9px}
+.calendar-guide-steps li::marker{font-weight:700}
+.calendar-guide-steps h3{font-size:15px}
+.calendar-guide-steps p,.calendar-guide-note{font-size:14px;line-height:1.55;margin-top:5px;overflow-wrap:anywhere}
+.calendar-guide-note{padding:10px 12px;border-radius:8px;background:#fff5e2;color:#49351b}
+#calendarGuide .actions{margin-top:14px;justify-content:flex-end}
 </style>
 <style id="themeOrange">/* Monochrome test theme with a warm orange accent. */
 :root {
@@ -1233,6 +1242,7 @@ dialog::backdrop { background: #1a151875; }
  <header class="top"><h1 id="calendarHeading">구글 캘린더</h1></header>
  <div class="actions">
   <button class="btn primary" id="calendarConnect" type="button">내 Google 캘린더 연결</button>
+  <button class="btn" id="calendarGuideOpen" type="button" aria-haspopup="dialog">연결 방법 보기</button>
   <button class="btn" id="calendarDisconnect" type="button" hidden>연결 해제</button>
  </div>
  <p class="muted" id="calendarConnectionStatus" role="status">개인 캘린더 미연결</p>
@@ -1523,6 +1533,27 @@ dialog::backdrop { background: #1a151875; }
 <p class="feedback" id="leaveError" role="status"></p>
 <div class="actions"><button class="btn danger" id="leaveDelete" type="button" hidden>삭제</button><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
 </form></dialog>
+<dialog id="calendarGuide" aria-labelledby="calendarGuideTitle">
+ <header class="calendar-guide-header">
+  <h2 id="calendarGuideTitle">Google 캘린더 연결 안내</h2>
+  <p class="muted">업무보드에서 볼 일정이 들어 있는 Google 계정으로 연결하세요.</p>
+ </header>
+ <ol class="calendar-guide-steps">
+  <li><h3>앱 인증 경고가 표시되는 경우</h3>
+   <p>캡처처럼 <strong>Google에서 인증하지 않은 앱</strong> 화면이 나올 수 있습니다. 업무보드에서 직접 연결을 시작했고, 회사에서 안내한 앱과 주소(<strong>miund-team.github.io</strong>)가 맞는지 확인하세요.</p>
+   <p>회사에서 연결을 승인했고 표시된 정보가 일치하면, 화면의 앱으로 이동 링크를 선택합니다. 주소가 다르거나 확신이 없으면 <strong>안전한 환경으로 돌아가기</strong>를 누르고 관리자에게 확인하세요.</p>
+  </li>
+  <li><h3>Google 액세스 요청 확인</h3>
+   <p>액세스 요청 화면에서 앱 이름과 연결할 Google 계정을 확인합니다. 권한 선택란이 있다면 <strong>캘린더 일정 조회</strong>와 <strong>캘린더 목록 조회</strong>를 허용하고, 화면 하단의 <strong>계속</strong> 또는 <strong>허용</strong>을 누르세요.</p>
+   <p class="muted">업무보드는 캘린더와 일정을 읽어 화면에 표시합니다. 화면의 버튼 이름과 권한 설명은 계정에 따라 다를 수 있습니다.</p>
+  </li>
+  <li><h3>업무보드에서 연결 확인</h3>
+   <p>업무보드로 돌아오면 구글 캘린더 메뉴에서 연결 상태와 일정 목록을 확인하세요. 공유 캘린더가 보이지 않으면 Google 캘린더에서 해당 캘린더의 읽기 권한과 목록 체크 상태를 확인하세요.</p>
+  </li>
+ </ol>
+ <p class="calendar-guide-note"><strong>‘액세스 요청’ 버튼만 보이거나 접근이 차단된 경우</strong><br>Google이 계정에 접근 권한이 없다고 표시하면 안내된 요청을 보내거나 업무보드 관리자에게 사용하려는 Google 계정의 연결 가능 여부를 확인하세요.</p>
+ <div class="actions"><form method="dialog"><button class="btn primary">닫기</button></form></div>
+</dialog>
 <dialog id="vendorDialog" aria-labelledby="vendorDialogTitle"><form id="vendorForm">
 <h2 id="vendorDialogTitle">업체 등록</h2>
 <div class="form-grid">
@@ -4537,6 +4568,7 @@ function calendarBase64Url(bytes){
 }
 let calendarOAuthHandling=false;
 get('calendarConnect').onclick=async()=>{
+get('calendarGuideOpen').onclick=()=>get('calendarGuide').showModal();
  if(!user||calendarConnectionBusy)return;
  const status=get('calendarConnectionStatus');
  if(location.origin!==new URL(calendarRedirectUri).origin){
