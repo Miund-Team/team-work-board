@@ -495,6 +495,9 @@ button,input,select,textarea{font-family:inherit}
 .studio-project-notice{margin-top:8px;padding:11px 13px;border:1px solid var(--line,#ddd);border-radius:9px;min-width:0}
 .studio-project-notice h3{font-size:14px;margin-bottom:5px}
 .studio-project-notice p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.sidebar .project-row.has-project-activity{position:relative}
+.sidebar .project-row.has-project-activity::before{content:"";position:absolute;inset-inline-start:3px;top:50%;transform:translateY(-50%);width:3px;height:13px;border-radius:3px;background:var(--accent,#245541);pointer-events:none;z-index:1}
+.sidebar .project-row.has-project-activity>.project{padding-inline-start:13px}
 </style>
 <style id="themeOrange">/* Monochrome test theme with a warm orange accent. */
 :root {
@@ -1672,8 +1675,53 @@ function markRead(task){
  readCounts[task.id]=task.messages.length;
  try{localStorage.setItem('work-board-reads:'+user.id,JSON.stringify(readCounts));}catch{}
 }
+let projectActivitySeen=null;
+function projectActivityStorageKey(){
+ return 'work-board-project-activity:'+user.id+':'+teamId;
+}
+function projectActivityKeys(task){
+ const taskKey=JSON.stringify(['task',task.id]);
+ const keys=[taskKey],occurrences=new Map();
+ for(const message of task.messages??[]){
+  if(message.authorId===user.id||(!message.authorId&&message.author&&message.author===user.email))continue;
+  const identity=JSON.stringify([task.id,message.id??null,message.id?null:(message.authorId??message.author),message.id?null:message.time]);
+  const count=(occurrences.get(identity)??0)+1;
+  occurrences.set(identity,count);
+  keys.push(JSON.stringify(['message',identity,count]));
+ }
+ return keys;
+}
+function persistProjectActivity(){
+ try{localStorage.setItem(projectActivityStorageKey(),JSON.stringify([...projectActivitySeen]));}catch{}
+}
+function initializeProjectActivity(boardTasks){
+ if(!user||projectActivitySeen)return;
+ try{
+  const saved=JSON.parse(localStorage.getItem(projectActivityStorageKey()));
+  if(Array.isArray(saved)){projectActivitySeen=new Set(saved);return;}
+ }catch{}
+ projectActivitySeen=new Set(boardTasks.flatMap(projectActivityKeys));
+ persistProjectActivity();
+}
+function unreadProjectNames(boardTasks){
+ if(!user||!projectActivitySeen)return new Set();
+ return new Set(boardTasks.filter(task=>projectActivityKeys(task).some(key=>!projectActivitySeen.has(key))).map(task=>task.project));
+}
+function acknowledgeProjectActivity(name){
+ if(!name||!user||!projectActivitySeen)return;
+ let changed=false;
+ for(const task of tasks){
+  if(task.project!==name)continue;
+  for(const key of projectActivityKeys(task)){
+   if(!projectActivitySeen.has(key)){projectActivitySeen.add(key);changed=true;}
+  }
+ }
+ if(changed)persistProjectActivity();
+}
+
 function applyBoard(data){
  if(data.revision<revision||data.sharedRevision<sharedRevision)return;
+ initializeProjectActivity(data.board.tasks);
  checkAssignmentNotices(data.board.tasks);
  checkScreenChatNotices(data.board.tasks);
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
@@ -1751,6 +1799,7 @@ async function save(chatChange=null){
  }
 }
 function clearSession(){
+ projectActivitySeen=null;
  resetSharedMenu();
  vendorRequest++;vendors=[];get('vendorView').hidden=true;get('vendorSearch').value='';get('vendorDialog').close();
  studioProgressValues=new Map();studioProgressProject=null;
@@ -2026,6 +2075,7 @@ async function acknowledgeBoardAlert(page){
 function showPage(page){
  if(page==='studioAll'&&!(role==='admin'||role==='middle_manager'))page='studio';
  activePage=page;
+ if(page==='projects')acknowledgeProjectActivity(project);
  get('boardView').hidden=page!=='projects';
  get('studioView').hidden=page!=='studio'&&page!=='studioAll';
  if(page==='studio'){overviewRequest++;get('studioFeedback').textContent='';renderStudio();void refreshStudioProgress();}
@@ -2082,6 +2132,7 @@ function drawProjects(){
   if(previous!==next&&entries.at(-1)?.page!=='divider')entries.push({page:'divider'});
   entries.push(entry);previous=next;
  }
+ const unreadProjects=unreadProjectNames(tasks);
  get('projects').replaceChildren(...entries.map(entry=>{
   if(entry.page==='divider'){
    const divider=el('div','','menu-divider');
@@ -2106,6 +2157,10 @@ function drawProjects(){
    item.setAttribute('aria-label',entry.label+' · 새 변경 사항');
   }
   const row=el('div','',active?'project-row selected-project':'project-row');
+  if(entry.page==='projects'&&unreadProjects.has(entry.label)){
+   row.classList.add('has-project-activity');
+   item.setAttribute('aria-label',entry.label+' · 새 업무 또는 메시지');
+  }
   if(active)item.setAttribute('aria-current','page');
   row.append(item);return row;
  }));
@@ -2861,7 +2916,12 @@ get('taskForm').onsubmit=e=>{
  const existing=tasks.find(t=>t.id===editing);
  const t=existing??{id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),messages:[]};
  setTaskStatus(t,values.status);
- Object.assign(t,values);if(!existing)tasks.unshift(t);
+ Object.assign(t,values);
+ if(!existing){
+  tasks.unshift(t);
+  if(projectActivitySeen){projectActivitySeen.add(JSON.stringify(['task',t.id]));persistProjectActivity();}
+ }
+
  for(const key of Object.keys(settingsKinds))if(key!=='status'&&!choices(key).includes(t[key]))choices(key).push(t[key]);
  save();get('dialog').close();updateOptions();resetFilters();drawProjects();openTask(selected,false);
 };
