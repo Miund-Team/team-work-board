@@ -470,6 +470,10 @@ button,input,select,textarea{font-family:inherit}
 
 .login-policy-links { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; max-width: calc(100vw - 32px); padding: 7px 10px; border-radius: 8px; background: var(--paper); font-size: 13px; }
 .login-policy-links a { color: var(--muted); text-underline-offset: 3px; }
+#vendorView .vendor-actions-heading,#vendorView .vendor-actions-cell{width:1%;white-space:nowrap;text-align:right}
+#vendorView td[rowspan]{vertical-align:middle;border-bottom:1px solid var(--line,#e5e5e5)}
+#vendorView .vendor-row-actions{display:flex;justify-content:flex-end;gap:6px}
+#vendorView .vendor-row-actions .btn{min-height:28px;padding:2px 8px;font-size:12px;line-height:1.35}
 </style>
 <style id="themeOrange">/* Monochrome test theme with a warm orange accent. */
 :root {
@@ -1267,6 +1271,16 @@ dialog::backdrop { background: #1a151875; }
 <section class="resource-list" id="resourceList" aria-label="공유 자료 목록"></section>
 <p class="feedback" id="resourcesFeedback" role="status"></p>
 </main>
+<main id="vendorView" aria-labelledby="vendorHeading" hidden>
+<header class="top"><h1 id="vendorHeading">업체 연락처</h1><button class="btn primary" id="vendorAdd" type="button">업체 등록</button></header>
+<div class="filters resource-filters">
+<div class="search"><label for="vendorSearch">연락처 검색</label><input class="field" id="vendorSearch" type="search" placeholder="공종, 업체명, 담당자, 직급, 전화번호"></div>
+<button class="btn" id="vendorReset" type="button">초기화</button>
+</div>
+<p class="summary muted" id="vendorCount" role="status"></p>
+<div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">공종</th><th scope="col">업체명</th><th scope="col">담당자</th><th scope="col">직급</th><th scope="col">전화번호</th><th scope="col" class="vendor-actions-heading" aria-label="수정 및 삭제"></th></tr></thead><tbody id="vendorRows"></tbody></table></div>
+<p class="feedback" id="vendorFeedback" role="status"></p>
+</main>
 <main id="childcareView" aria-labelledby="childcareHeading" hidden>
 <header class="top"><div><h1 id="childcareHeading">보육실 면적 계산</h1></div></header>
 <section class="utility-card childcare-settings" aria-labelledby="childcareSetup">
@@ -1503,6 +1517,18 @@ dialog::backdrop { background: #1a151875; }
 <p class="feedback" id="leaveError" role="status"></p>
 <div class="actions"><button class="btn danger" id="leaveDelete" type="button" hidden>삭제</button><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
 </form></dialog>
+<dialog id="vendorDialog" aria-labelledby="vendorDialogTitle"><form id="vendorForm">
+<h2 id="vendorDialogTitle">업체 등록</h2>
+<div class="form-grid">
+<div><label for="vendorTrade">공종</label><input class="field" id="vendorTrade" maxlength="50"></div>
+<div><label for="vendorName">업체명</label><input class="field" id="vendorName" required maxlength="80"></div>
+<div><label for="vendorPerson">담당자</label><input class="field" id="vendorPerson" maxlength="50"></div>
+<div><label for="vendorPosition">직급</label><input class="field" id="vendorPosition" maxlength="50"></div>
+</div>
+<label for="vendorPhone">전화번호</label><input class="field" id="vendorPhone" type="tel" required maxlength="35" placeholder="02-0000-0000">
+<p class="feedback" id="vendorError" role="status"></p>
+<div class="actions"><button class="btn" id="vendorCancel" type="button">닫기</button><button class="btn primary" type="submit">저장</button></div>
+</form></dialog>
 <dialog id="leaveImportDialog" aria-labelledby="leaveImportTitle" style="width:min(980px,94vw)">
 <h2 id="leaveImportTitle">구글 연차 가져오기</h2>
 <p class="muted">제목에 날짜 범위가 있으면 그 기간을 사용합니다. 지난 일정은 제출완료, 앞으로의 일정은 예정으로 등록합니다.</p>
@@ -1572,6 +1598,7 @@ const boardPages=[
  {key:'suggestions',label:'건의사항',icon:['M7 4h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z','M8 9h8m-8 4h5']},
  {key:'serverIndex',label:'SD4.INDEX',icon:['M3 6h7l2 2h9v11H3z','M8 12h8m-8 3h5']},
  {key:'resources',label:'자료공유',icon:['M12 6C9.5 4.4 7 4 4 4.5V18c3-.5 5.5 0 8 1.5 2.5-1.5 5-2 8-1.5V4.5c-3-.5-5.5-.1-8 1.5Zm0 0v13.5','M7 9c1-.1 2 .1 3 .5m4 0c1-.4 2-.6 3-.5']},
+ {key:'vendors',label:'업체 연락처',icon:['M7 3h4l1 5-3 2c1 3 3 5 6 6l2-3 4 2v4c0 1-1 2-2 2C10 21 3 14 3 6c0-2 2-3 4-3Z']},
  {key:'childcare',label:'보육실 면적 계산',icon:['M4 4h16v16H4z M4 11h16 M11 4v7 M11 15v5']},
  {key:'tools',label:'계산기 & 단위변환',icon:['M6 3h12v18H6z M9 7h6 M9 11h1m4 0h1m-6 3h1m4 0h1m-6 3h1m4 0h1']},
  {key:'bingo',label:'빙고게임',icon:['M4 4h16v16H4z M4 9h16 M4 15h16 M9 4v16 M15 4v16']},
@@ -1679,6 +1706,7 @@ async function save(chatChange=null){
  }
 }
 function clearSession(){
+ vendorRequest++;vendors=[];get('vendorView').hidden=true;get('vendorSearch').value='';get('vendorDialog').close();
  studioProgressValues=new Map();studioProgressProject=null;
  resetServerIndexSession();
  resetTeamChatSession();
@@ -1940,6 +1968,8 @@ function showPage(page){
  get('leaveView').hidden=page!=='leave';
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
+ get('vendorView').hidden=page!=='vendors';
+ if(page==='vendors'){renderVendors();void loadVendors();}
  get('serverIndexView').hidden=page!=='serverIndex';
  if(page==='serverIndex')void loadServerIndex();
  get('racingView').hidden=page!=='racing';
@@ -4591,6 +4621,142 @@ get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalenda
   try{localStorage.setItem(key,value);}catch{}
  });
 })();
+
+let vendors=[];
+
+let vendorEditing=null,vendorSaving=false;
+const vendorFields=['Name','Trade','Person','Position','Phone'];
+function matchesVendor(entry,query){
+ const searchable=[entry.name,entry.trade,entry.person,entry.position,entry.phone].join(' ').toLowerCase();
+ const phoneDigits=entry.phone.replace(/\D/g,'');
+ return query.trim().toLowerCase().split(/\s+/).every(term=>
+  searchable.includes(term)||(/^[+\d().-]+$/.test(term)&&/\d/.test(term)&&phoneDigits.includes(term.replace(/\D/g,''))));
+}
+function validVendorPhone(phone){
+ return /^\+?[\d().\s-]+$/.test(phone)&&/^\d{7,15}$/.test(phone.replace(/\D/g,''));
+}
+function formatVendorPhone(phone){
+ const digits=phone.replace(/\D/g,'');
+ const isInternational=phone.trim().startsWith('+');
+ if(isInternational&& !digits.startsWith('82'))return phone;
+ const domestic=isInternational?'0'+digits.slice(2).replace(/^0/,''):digits;
+ if(/^1[568]\d{6}$/.test(domestic)&&!isInternational)return domestic.slice(0,4)+'-'+domestic.slice(4);
+ const match=domestic.match(/^(02|050[2-8]|0[13-9]\d)(\d{3,4})(\d{4})$/);
+ if(!match)return phone;
+ const [,prefix,middle,last]=match;
+ return isInternational?['+82',prefix.slice(1),middle,last].join('-'):[prefix,middle,last].join('-');
+}
+function groupVendorsByTrade(results){
+ const groups=new Map();
+ for(const entry of results){
+  const trade=(entry.trade??'').trim();
+  if(!groups.has(trade))groups.set(trade,[]);
+  groups.get(trade).push(entry);
+ }
+ return [...groups].map(([trade,entries])=>({trade,entries}));
+}
+function compareVendors(a,b){
+ const first=(a.trade??'').trim(),second=(b.trade??'').trim();
+ return Number(!first)-Number(!second)||first.localeCompare(second,'ko')||a.name.localeCompare(b.name,'ko');
+}
+function renderVendors(){
+ const results=vendors.filter(entry=>matchesVendor(entry,get('vendorSearch').value))
+  .sort(compareVendors);
+ get('vendorCount').textContent=results.length+'개 업체';
+ get('vendorRows').replaceChildren(...groupVendorsByTrade(results).flatMap(group=>group.entries.map((entry,index)=>{
+  const row=leaveRow([group.trade||'—',entry.name,entry.person||'—',entry.position||'—',formatVendorPhone(entry.phone),'']);
+  const edit=button('수정',()=>openVendor(entry));
+  edit.setAttribute('aria-label',entry.name+' 수정');
+  const remove=button('삭제',()=>void deleteVendor(entry),'btn danger');
+  remove.setAttribute('aria-label',entry.name+' 삭제');
+  const actions=el('div','','vendor-row-actions');actions.append(edit,remove);row.cells[5].classList.add('vendor-actions-cell');row.cells[5].append(actions);
+  if(index===0)row.cells[0].rowSpan=group.entries.length;
+  else row.deleteCell(0);
+  return row;
+ })));
+ if(!results.length){
+  const row=leaveRow([vendors.length?'검색 결과가 없습니다.':'등록된 업체가 없습니다.']);
+  row.cells[0].colSpan=6;get('vendorRows').append(row);
+ }
+}
+
+
+let vendorRequest=0;
+async function loadVendors(){
+ const viewer=user?.id,request=++vendorRequest;
+ if(!viewer)return;
+ const feedback=get('vendorFeedback');
+ feedback.textContent='연락처를 불러오는 중…';
+ const records=[];
+ for(let offset=0;;offset+=500){
+  const {data,error}=await client.from('work_board_vendor_contacts').select('id,name,trade,person,position,phone,revision').order('id').range(offset,offset+499);
+  if(request!==vendorRequest||user?.id!==viewer)return;
+  if(error){feedback.textContent='업체 연락처를 불러오지 못했습니다.';return;}
+  records.push(...data);
+  if(data.length<500)break;
+ }
+ vendors=records;
+ renderVendors();
+ feedback.textContent='';
+}
+async function mutateVendor(entry,values){
+ let query=client.from('work_board_vendor_contacts');
+ if(entry){
+  query=values?query.update({...values,revision:entry.revision+1}):query.delete();
+  query=query.eq('id',entry.id).eq('revision',entry.revision);
+ }else query=query.insert(values);
+ const {data,error}=await query.select('id').maybeSingle();
+ if(error)throw Error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+ if(!data)throw Error('다른 사용자가 먼저 변경했습니다. 최신 목록을 확인해 주세요.');
+}
+async function deleteVendor(entry){
+ if(!user||!role||saving||vendorSaving)return;
+ if(!window.confirm('‘'+entry.name+'’ 연락처를 삭제할까요?'))return;
+ const viewer=user.id;
+ vendorSaving=true;
+ try{
+  await mutateVendor(entry,null);
+  if(user?.id!==viewer)return;
+  vendors=vendors.filter(item=>item.id!==entry.id);renderVendors();
+  await loadVendors();
+ }catch(error){
+  if(user?.id===viewer){
+   await loadVendors();
+   if(user?.id===viewer)get('vendorFeedback').textContent=error.message;
+  }
+ }finally{vendorSaving=false;}
+}
+function openVendor(entry=null){
+ if(!user||!role||saving)return;
+ vendorEditing=entry;
+ get('vendorForm').reset();get('vendorError').textContent='';
+ get('vendorDialogTitle').textContent=entry?'업체 수정':'업체 등록';
+ for(const field of vendorFields)get('vendor'+field).value=entry?.[field.toLowerCase()]??'';
+ get('vendorDialog').showModal();
+}
+get('vendorSearch').oninput=renderVendors;
+get('vendorReset').onclick=()=>{get('vendorSearch').value='';renderVendors();get('vendorSearch').focus();};
+get('vendorAdd').onclick=()=>openVendor();
+get('vendorCancel').onclick=()=>{if(!vendorSaving)get('vendorDialog').close();};
+get('vendorDialog').addEventListener('cancel',event=>{if(vendorSaving)event.preventDefault();});
+
+get('vendorForm').onsubmit=async event=>{
+ event.preventDefault();
+ if(!user||!role||saving||vendorSaving)return;
+ const viewer=user.id,entry=vendorEditing;
+ const input=Object.fromEntries(vendorFields.map(field=>[field.toLowerCase(),get('vendor'+field).value.trim()]));
+ const error=get('vendorError');
+ if(!input.name||!validVendorPhone(input.phone)){error.textContent='업체명과 전화번호를 확인해 주세요.';return;}
+ const submit=event.currentTarget.querySelector('button[type=submit]');
+ vendorSaving=true;submit.disabled=true;get('vendorCancel').disabled=true;error.textContent='저장 중…';
+ try{
+  await mutateVendor(entry,input);
+  if(user?.id!==viewer)return;
+  get('vendorDialog').close();await loadVendors();
+ }catch(failure){
+  if(user?.id===viewer){error.textContent=failure.message;await loadVendors();}
+ }finally{vendorSaving=false;submit.disabled=false;get('vendorCancel').disabled=false;}
+};
 
 void init();
 
