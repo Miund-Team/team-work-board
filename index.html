@@ -4681,8 +4681,25 @@ function compareVendors(a,b){
  const first=(a.trade??'').trim(),second=(b.trade??'').trim();
  return Number(!first)-Number(!second)||first.localeCompare(second,'ko')||a.name.localeCompare(b.name,'ko');
 }
+function vendorContactKey(entry){
+ const clean=value=>(value??'').trim();
+ return JSON.stringify([
+  clean(entry.trade),clean(entry.name),clean(entry.person),clean(entry.position),
+  clean(entry.phone).replace(/\D/g,''),clean(entry.email).toLowerCase()
+ ]);
+}
+function uniqueVendorContacts(entries){
+ const seen=new Set();
+ return entries.filter(entry=>{
+  const key=vendorContactKey(entry);
+  if(seen.has(key))return false;
+  seen.add(key);
+  return true;
+ });
+}
+
 function renderVendors(){
- const results=vendors.filter(entry=>matchesVendor(entry,get('vendorSearch').value))
+ const results=uniqueVendorContacts(vendors.filter(entry=>matchesVendor(entry,get('vendorSearch').value)))
   .sort(compareVendors);
  get('vendorCount').textContent=results.length+'개 연락처';
  const trades=groupVendorRows(results,'trade');
@@ -4732,6 +4749,7 @@ async function mutateVendor(entry,values){
   query=query.eq('id',entry.id).eq('revision',entry.revision);
  }else query=query.insert(values);
  const {data,error}=await query.select('id').maybeSingle();
+ if(error?.code==='23505')throw Error('같은 업체 연락처가 이미 등록되어 있습니다.');
  if(error)throw Error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
  if(!data)throw Error('다른 사용자가 먼저 변경했습니다. 최신 목록을 확인해 주세요.');
 }
@@ -4773,6 +4791,9 @@ get('vendorForm').onsubmit=async event=>{
  const input=Object.fromEntries(vendorFields.map(field=>[field.toLowerCase(),get('vendor'+field).value.trim()]));
  const error=get('vendorError');
  if(!input.name||!validVendorPhone(input.phone)){error.textContent='업체명과 전화번호를 확인해 주세요.';return;}
+ if(vendors.some(item=>item.id!==vendorEditing?.id&&vendorContactKey(item)===vendorContactKey(input))){
+  error.textContent='같은 업체 연락처가 이미 등록되어 있습니다.';return;
+ }
  const submit=event.currentTarget.querySelector('button[type=submit]');
  vendorSaving=true;submit.disabled=true;get('vendorCancel').disabled=true;error.textContent='저장 중…';
  try{
