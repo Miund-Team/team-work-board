@@ -4567,8 +4567,8 @@ function calendarBase64Url(bytes){
  return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 let calendarOAuthHandling=false;
-get('calendarConnect').onclick=async()=>{
 get('calendarGuideOpen').onclick=()=>get('calendarGuide').showModal();
+get('calendarConnect').onclick=async()=>{
  if(!user||calendarConnectionBusy)return;
  const status=get('calendarConnectionStatus');
  if(location.origin!==new URL(calendarRedirectUri).origin){
