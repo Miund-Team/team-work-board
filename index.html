@@ -1535,7 +1535,7 @@ dialog::backdrop { background: #1a151875; }
 <dialog id="nicknameDialog" aria-labelledby="nicknameHeading">
 <form id="nicknameForm"><h2 id="nicknameHeading">닉네임 설정</h2>
 <label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
-<div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기본 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option><option value="custom">색 직접 조합</option></select><div id="customThemeColors" class="custom-theme-colors" hidden>
+<div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기본 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option><option value="custom">커스터마이징</option></select><div id="customThemeColors" class="custom-theme-colors" hidden>
  <label for="customSidebarColor">사이드바<input id="customSidebarColor" type="color" value="#151415"></label>
  <label for="customBackgroundColor">본문 배경<input id="customBackgroundColor" type="color" value="#eeeff2"></label>
  <label for="customAccentColor">포인트<input id="customAccentColor" type="color" value="#bb431b"></label>
@@ -2592,7 +2592,7 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
   card.append(el('p','미완료 '+openWork.length+'건 · 전체 '+work.length+'건'));
   if(openWork.length){
    const list=el('ul');
-   for(const task of openWork.slice(0,2))list.append(el('li',taskLabel(task)+' · '+studioDisplayStatus(task.status,states)));
+   for(const task of openWork.slice(0,2))list.append(el('li',taskLabel(task)+' · '+task.status));
    if(openWork.length>2)list.append(el('li','외 '+(openWork.length-2)+'건'));
    card.append(list);
   }else card.append(el('p','미완료 업무 없음'));
