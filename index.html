@@ -1994,6 +1994,10 @@ function drawProjects(){
 }
 let suggestionEditId=null;
 const suggestionCommentDrafts=new Map();
+function suggestionAuthorLabel(entry){
+ if(entry.authorId===user?.id)return role==='admin'?'관리자':'익명';
+ return entry.name==='관리자'?'관리자':'익명';
+}
 function suggestionComments(post){
  const comments=Array.isArray(post.comments)?post.comments:[],panel=el('section','','suggestion-comments');
  panel.setAttribute('aria-label',post.title+' 댓글');
@@ -2014,7 +2018,7 @@ function suggestionComments(post){
   if(!current||!body)return;
   current.comments=[...(current.comments??[]),{
    id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),
-   authorId:user.id,name:currentNickname()||'팀원',body,
+   authorId:user.id,name:role==='admin'?'관리자':'익명',body,
    date:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
   }];
   suggestionCommentDrafts.delete(post.id);await markSuggestionsChanged();
@@ -2024,7 +2028,7 @@ function suggestionComments(post){
 }
 function suggestionComment(post,comment){
  const item=el('article','','suggestion-comment'),body=el('p',comment.body);
- item.append(el('strong',comment.name),el('span',' · '+comment.date,'muted'),body);
+ item.append(el('strong',suggestionAuthorLabel(comment)),el('span',' · '+comment.date,'muted'),body);
  if(!user||comment.authorId!==user.id)return item;
  const actions=el('div','','suggestion-comment-actions');
  const form=el('form','','suggestion-comment-editor'),input=el('textarea','','field'),editActions=el('div','','suggestion-comment-actions');
@@ -2061,7 +2065,7 @@ function suggestionComment(post,comment){
 function renderSuggestions(){
  get('suggestionsList').replaceChildren(...suggestions.map(post=>{
   const card=el('article','','suggestion-card');
-  card.append(el('h2',post.title),el('p',post.name+' · '+post.date,'muted suggestion-meta'),el('p',post.body,'suggestion-body'));
+  card.append(el('h2',post.title),el('p',suggestionAuthorLabel(post)+' · '+post.date,'muted suggestion-meta'),el('p',post.body,'suggestion-body'));
   if(user&&post.authorId===user.id){
    const controls=el('div','','actions');
    controls.append(button('수정',()=>editSuggestion(post)),button('삭제',()=>deleteSuggestion(post.id),'btn danger'));
@@ -2102,7 +2106,7 @@ get('suggestionForm').onsubmit=e=>{
   post.title=title;post.body=body;
  }else suggestions.unshift({
    id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36),
-   authorId:user.id,name:currentNickname()||'팀원',title,body,
+   authorId:user.id,name:role==='admin'?'관리자':'익명',title,body,
    date:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
   });
  get('suggestionDialog').close();void markSuggestionsChanged();
