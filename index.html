@@ -489,6 +489,12 @@ button,input,select,textarea{font-family:inherit}
 .calendar-guide-steps p,.calendar-guide-note{font-size:14px;line-height:1.55;margin-top:5px;overflow-wrap:anywhere}
 .calendar-guide-note{padding:10px 12px;border-radius:8px;background:#fff5e2;color:#49351b}
 #calendarGuide .actions{margin-top:14px;justify-content:flex-end}
+.studio-metric{text-align:center}
+.studio-deadline-list .studio-deadline-urgent{color:var(--accent,#245541);font-weight:700}
+.studio-deadline-tag{display:inline-block;margin-inline-start:8px;padding:1px 6px;border-radius:5px;background:var(--accent-soft,#e6f2e9);color:var(--accent,#245541);font-size:11px}
+.studio-project-notice{margin-top:8px;padding:11px 13px;border:1px solid var(--line,#ddd);border-radius:9px;min-width:0}
+.studio-project-notice h3{font-size:14px;margin-bottom:5px}
+.studio-project-notice p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
 </style>
 <style id="themeOrange">/* Monochrome test theme with a warm orange accent. */
 :root {
@@ -2412,9 +2418,18 @@ function studioMyOwner(){
  const nickname=currentNickname();
  return choices('owner').includes(nickname)?nickname:'';
 }
-const studioClosed=new Set(['완료','확정']);
-function isStudioOpen(task){
- return !studioClosed.has(String(task.status??'').trim());
+const studioSummaryStates=['업무대기','진행중 작업'];
+function studioDisplayStatus(status,states=choices('status')){
+ const slot=states.indexOf(status);
+ if(slot===8)return '완료';
+ if(slot===0||slot===1)return '업무대기';
+ return '진행중 작업';
+}
+function isStudioOpen(task,states){
+ return studioDisplayStatus(task.status,states)!=='완료';
+}
+function isTaskCompleted(status){
+ return status===choices('status')[8];
 }
 function studioJumpToList(){
  const title=get('studioListTitle');
@@ -2435,22 +2450,32 @@ function openStudioProject(name,owner){
  showPage('projects');
  studioScope(owner);
 }
-function studioProjectCard(name,projectTasks,today,statuses,canOpen,manualProgress){
+function studioUpcomingDeadlines(tasks,today,states){
+ const midnight=Date.parse(today+'T00:00:00Z');
+ const dayMs=86400000;
+ return tasks.filter(task=>isStudioOpen(task,states)&&task.due)
+  .map(task=>({task,days:(Date.parse(task.due+'T00:00:00Z')-midnight)/dayMs}))
+  .filter(({days})=>days>=0&&days<=3)
+  .sort((a,b)=>a.days-b.days)
+  .map(({task,days})=>({task,urgent:days<=1}));
+}
+function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice,states){
  const card=el('article','','studio-progress');
  const total=projectTasks.length;
  const counts=new Map();
  const owners=new Map();
  for(const task of projectTasks){
-  counts.set(task.status,(counts.get(task.status)??0)+1);
+  const status=studioDisplayStatus(task.status,states);
+  counts.set(status,(counts.get(status)??0)+1);
   if(!owners.has(task.owner))owners.set(task.owner,[]);
   owners.get(task.owner).push(task);
  }
- const closed=projectTasks.filter(task=>!isStudioOpen(task)).length;
+ const closed=counts.get('완료')??0;
  const autoProgress=total?Math.round(closed/total*100):0;
  const percent=manualProgress??autoProgress;
  const heading=el('header','','studio-heading');
  const actions=el('div','','actions');
- const completedLabel=total?'완료·확정 '+closed+'/'+total+'건':'등록된 업무 없음';
+ const completedLabel=total?'완료 '+closed+'/'+total+'건':'등록된 업무 없음';
  actions.append(el('span',manualProgress==null?completedLabel+' · '+percent+'%':'진행률 '+percent+'% · 직접 설정 · '+completedLabel,'studio-ratio'));
  if(canOpen&&(role==='admin'||role==='middle_manager')){
   const configure=button('진행률 설정',()=>openStudioProgress(name,percent,manualProgress),'btn');
@@ -2467,20 +2492,23 @@ function studioProjectCard(name,projectTasks,today,statuses,canOpen,manualProgre
  fill.style.width=percent+'%';track.append(fill);
  card.append(heading,track);
  const metricGrid=el('div','','studio-metrics');
- const metrics=[['전체',total],...statuses.map(status=>[status,counts.get(status)??0])];
+ const metrics=studioSummaryStates.map(status=>[status,counts.get(status)??0]);
  metricGrid.replaceChildren(...metrics.map(([label,count])=>{
   const item=el('div',label,'studio-metric');
   item.append(el('strong',String(count)));return item;
  }));
  card.append(metricGrid);
+ const noticePanel=el('section','','studio-project-notice');
+ noticePanel.append(el('h3','공지사항'),el('p',notice?.trim()||'등록된 공지사항이 없습니다.',notice?.trim()?'':'muted'));
+ card.append(noticePanel);
  const summaries=[...owners].map(([owner,work])=>{
   const card=el('article','','studio-owner');
-  const openWork=work.filter(isStudioOpen);
+  const openWork=work.filter(task=>isStudioOpen(task,states));
   card.append(canOpen?button(owner,()=>openStudioProject(name,owner),'text-button'):el('strong',owner));
   card.append(el('p','미완료 '+openWork.length+'건 · 전체 '+work.length+'건'));
   if(openWork.length){
    const list=el('ul');
-   for(const task of openWork.slice(0,2))list.append(el('li',taskLabel(task)+' · '+task.status));
+   for(const task of openWork.slice(0,2))list.append(el('li',taskLabel(task)+' · '+studioDisplayStatus(task.status,states)));
    if(openWork.length>2)list.append(el('li','외 '+(openWork.length-2)+'건'));
    card.append(list);
   }else card.append(el('p','미완료 업무 없음'));
@@ -2490,14 +2518,17 @@ function studioProjectCard(name,projectTasks,today,statuses,canOpen,manualProgre
  team.open=true;
  teamGrid.replaceChildren(...(summaries.length?summaries:[el('p','등록된 담당 업무가 없습니다.')]));
  team.append(el('summary','담당자별 현재 업무'),teamGrid);card.append(team);
- const upcoming=projectTasks.filter(task=>task.due>=today&&isStudioOpen(task))
-  .sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);
+ const upcoming=studioUpcomingDeadlines(projectTasks,today,states);
  const list=el('ul');
- for(const task of upcoming)list.append(el('li',task.due+' · '+taskLabel(task)+' · '+task.owner));
+ for(const {task,urgent} of upcoming){
+  const item=el('li',task.due+' · '+taskLabel(task)+' · '+task.owner,urgent?'studio-deadline-urgent':'');
+  if(urgent)item.append(el('span',task.due===today?'오늘 마감':'내일 마감','studio-deadline-tag'));
+  list.append(item);
+ }
  const deadlines=el('details','','studio-team studio-deadlines'),deadlineList=el('div','','studio-deadline-list');
  deadlines.open=true;
- deadlineList.append(upcoming.length?list:el('p','예정된 마감이 없습니다.'));
- deadlines.append(el('summary','다가오는 마감'),deadlineList);card.append(deadlines);
+ deadlineList.append(upcoming.length?list:el('p','3일 이내 마감이 없습니다.'));
+ deadlines.append(el('summary','다가오는 마감 · 3일 이내'),deadlineList);card.append(deadlines);
  return card;
 }
 function renderStudioGroups(groups,all){
@@ -2505,7 +2536,7 @@ function renderStudioGroups(groups,all){
  const sections=groups.map(group=>{
   const section=el('section','','studio-team-group');
   if(all)section.append(el('h2',group.teamName));
-  const cards=group.projects.map(name=>studioProjectCard(name,group.tasks.filter(task=>task.project===name),today,group.statuses,group.teamId===teamId,studioProgressValues.get(progressKey(group.teamId,name))));
+  const cards=group.projects.map(name=>studioProjectCard(name,group.tasks.filter(task=>task.project===name),today,group.teamId===teamId,studioProgressValues.get(progressKey(group.teamId,name)),group.projectNotices?.[name],group.statuses));
   section.append(...(cards.length?cards:[el('p','등록된 프로젝트가 없습니다.','muted')]));
   return section;
  });
@@ -2516,7 +2547,7 @@ function renderStudio(){
  get('studioTeamName').textContent=teamName;
  get('studioAddProject').hidden=!(role==='admin'||role==='middle_manager');
  get('studioRefreshAll').hidden=true;
- renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks}],false);
+ renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks,projectNotices}],false);
 }
 async function renderAllTeams(){
  if(!(role==='admin'||role==='middle_manager')||activePage!=='studioAll')return;
@@ -2607,17 +2638,17 @@ function taskPriorityRank(task){
  return task.due?taskPriorityRanks[taskPriority(task.priority)]:0;
 }
 function canReorderTaskPair(a,b){
- return a.status!=='완료'&&b.status!=='완료'&&taskPriorityRank(a)===taskPriorityRank(b);
+ return !isTaskCompleted(a.status)&&!isTaskCompleted(b.status)&&taskPriorityRank(a)===taskPriorityRank(b);
 }
 function compareTaskOrder(a,b){
- const aCompleted=a.status==='완료',bCompleted=b.status==='완료';
+ const aCompleted=isTaskCompleted(a.status),bCompleted=isTaskCompleted(b.status);
  if(aCompleted!==bCompleted)return aCompleted?1:-1;
  if(aCompleted)return (a.completedOrder??0)-(b.completedOrder??0);
  return taskPriorityRank(b)-taskPriorityRank(a);
 }
 function setTaskStatus(task,status){
  if(task.status!==status){
-  if(status==='완료'){
+  if(isTaskCompleted(status)){
    // The shared board revision allows only one concurrent save to succeed.
    task.completedOrder=tasks.reduce((latest,item)=>Math.max(latest,item.completedOrder??0),0)+1;
   }else delete task.completedOrder;
@@ -2653,7 +2684,7 @@ function drawList(){
  const showCompleted=showCompletedTasks();
  get('showCompletedTasks').checked=showCompleted;
  const matching=projectTasks.filter(t=>filters.every(([key,value])=>!value||t[key]===value)&&(!q||taskContent(t).toLowerCase().includes(q)));
- const visible=matching.filter(t=>showCompleted||t.status!=='완료')
+ const visible=matching.filter(t=>showCompleted||!isTaskCompleted(t.status))
   .sort(compareTaskOrder);
  drawProjectNotes();
  updateStudioScope();
@@ -2667,7 +2698,7 @@ function drawList(){
  get('empty').textContent=!project?'상단의 프로젝트 설정에서 프로젝트를 등록하세요.':!showCompleted&&matching.length?'완료된 업무가 숨겨져 있습니다. ‘완료 업무 표시’를 켜면 볼 수 있습니다.':projectTasks.length?'조건에 맞는 업무가 없습니다.':'업무 등록을 눌러 이 프로젝트의 첫 업무를 추가하세요.';
  get('tasks').replaceChildren(...visible.map((t,index)=>{
   const row=el('tr');row.dataset.active=String(t.id===selected);
-  row.dataset.completed=String(t.status==='완료');
+  row.dataset.completed=String(isTaskCompleted(t.status));
   const expanded=t.id===selected;
   const status=el('td'),statusSelect=el('select','','badge status-select');
   statusSelect.replaceChildren(...choices('status').map(value=>option(value)));
@@ -2675,12 +2706,12 @@ function drawList(){
   statusSelect.value=t.status;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
   statusSelect.setAttribute('aria-label',taskLabel(t)+' 진행상태');
   statusSelect.onchange=async()=>{
-   const wasCompleted=t.status==='완료';
+   const wasCompleted=isTaskCompleted(t.status);
    setTaskStatus(t,statusSelect.value);statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
-   row.dataset.completed=String(t.status==='완료');
-   const filter=get('statusFilter'),hideCompleted=!showCompleted&&t.status==='완료';
+   row.dataset.completed=String(isTaskCompleted(t.status));
+   const filter=get('statusFilter'),hideCompleted=!showCompleted&&isTaskCompleted(t.status);
    const leaveFilter=filter.value&&filter.value!==t.status;
-   const orderChanged=wasCompleted!==(t.status==='완료');
+   const orderChanged=wasCompleted!==(isTaskCompleted(t.status));
    if(orderChanged||leaveFilter)drawList();
    await save();
    if(hideCompleted)get('showCompletedTasks').focus();
@@ -2824,21 +2855,21 @@ get('taskForm').onsubmit=e=>{
  const values=Object.fromEntries(fields.map(key=>[key,get(key).value.trim()]));
  values.project=project;
  values.priority=values.due?taskPriority(values.priority):'';
- if(!project)return;
+ if(!project||!choices('status').includes(values.status))return;
  const missing=['stage','category','owner','description'].find(key=>!values[key]);
  if(missing){get('formError').textContent='별표가 있는 항목을 입력해 주세요.';get(missing).focus();return;}
  const existing=tasks.find(t=>t.id===editing);
  const t=existing??{id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),messages:[]};
  setTaskStatus(t,values.status);
  Object.assign(t,values);if(!existing)tasks.unshift(t);
- for(const key of Object.keys(settingsKinds))if(!choices(key).includes(t[key]))choices(key).push(t[key]);
+ for(const key of Object.keys(settingsKinds))if(key!=='status'&&!choices(key).includes(t[key]))choices(key).push(t[key]);
  save();get('dialog').close();updateOptions();resetFilters();drawProjects();openTask(selected,false);
 };
 function closeSettingsEditor(){
  settingsAction=null;get('settingsEditor').hidden=true;get('settingsError').textContent='';
 }
 async function moveSetting(key,name,step){
- if(!(role==='admin'||role==='middle_manager')||saving||!Object.hasOwn(settingsKinds,key))return;
+ if(!(role==='admin'||role==='middle_manager')||saving||key==='status'||!Object.hasOwn(settingsKinds,key))return;
  const values=choices(key),index=values.indexOf(name),next=index+step;
  if(index<0||next<0||next>=values.length)return;
  [values[index],values[next]]=[values[next],values[index]];
@@ -2887,6 +2918,7 @@ function drawMenuSettings(list){
 }
 function drawSettings(){
  const key=get('settingsKind').value,list=get('settingsList');
+ get('settingsAdd').hidden=key==='status';
  if(key==='menu'&&role!=='admin')return;
  if(key==='menu'){get('settingsAdd').textContent='구분선 추가';drawMenuSettings(list);return;}
  get('settingsAdd').textContent=key==='project'?'프로젝트 등록':'항목 추가';
@@ -2897,7 +2929,7 @@ function drawSettings(){
   label.append(key==='project'?projectFit(name):name);
   const count=tasks.filter(t=>t[key]===value).length;
   label.append(el('small',count+'개 업무','muted'));
-  if((role==='admin'||role==='middle_manager')&&values.length>1){
+  if(key!=='status'&&(role==='admin'||role==='middle_manager')&&values.length>1){
    const order=el('div','','project-order-actions');
    const up=button('위로',()=>void moveSetting(key,value,-1));
    const down=button('아래로',()=>void moveSetting(key,value,1));
@@ -2919,7 +2951,9 @@ function drawSettings(){
    label.append(color);
   }
   const remove=button('삭제',()=>openSettingsEditor('delete',value),'btn danger');
-  row.append(label,button('이름 편집',()=>openSettingsEditor('rename',value)),remove);return row;
+  row.append(label,button('이름 편집',()=>openSettingsEditor('rename',value)));
+  if(key!=='status')row.append(remove);
+  return row;
  }));
  if(!list.children.length)list.append(el('li','등록된 항목이 없습니다.','muted'));
  requestAnimationFrame(fitProjectNames);
@@ -2927,6 +2961,7 @@ function drawSettings(){
 function openSettingsEditor(action,value=''){
  if(!(role==='admin'||role==='middle_manager')||get('settingsKind').value==='menu')return;
  const key=get('settingsKind').value,removing=action==='delete';
+ if(key==='status'&&action!=='rename')return;
  const affected=tasks.filter(t=>t[key]===value),count=affected.length;
  const deletingProject=removing&&key==='project';
  const alternatives=choices(key).filter(v=>v!==value);
@@ -2984,6 +3019,7 @@ get('settingsCancel').onclick=closeSettingsEditor;
 get('settingsEditor').onsubmit=e=>{
  e.preventDefault();if(!settingsAction||get('settingsApply').disabled)return;
  const {key,action,value}=settingsAction;
+ if(key==='status'&&action!=='rename')return;
  const list=choices(key),index=list.indexOf(value),affected=tasks.filter(t=>t[key]===value);
  const deletingProject=action==='delete'&&key==='project';
  const next=action==='delete'?get('settingsReplacement').value:get('settingsName').value.trim();
@@ -3015,8 +3051,7 @@ get('settingsEditor').onsubmit=e=>{
   if(project===value){project=choices('project')[0]??'';resetFilters();}
  }else if(action!=='add'){
   for(const task of affected){
-   if(key==='status')setTaskStatus(task,next);
-   else task[key]=next;
+   task[key]=next;
   }
   if(key==='project'&&project===value)project=next;
  }
@@ -3029,7 +3064,7 @@ get('settingsEditor').onsubmit=e=>{
  const followFilter=action!=='add'&&filter?.value===value;
  save();updateOptions();if(followFilter)filter.value=next;
  drawProjects();openTask(selected);closeSettingsEditor();drawSettings();
- if(key==='project'&&activePage==='studio')renderStudio();
+ if((key==='project'||key==='status')&&activePage==='studio')renderStudio();
  get(key==='project'?'settingsAdd':'settingsKind').focus();
 };
 const currentLeaveYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Seoul'}).format(new Date()));
