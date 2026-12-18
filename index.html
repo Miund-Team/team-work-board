@@ -1308,7 +1308,7 @@ dialog::backdrop { background: #1a151875; }
 <main id="resourcesView" hidden>
 <header class="top"><h1>자료공유</h1><div class="actions"><button class="btn primary" id="resourceAdd" type="button">자료 등록</button></div></header>
 <div class="filters resource-filters">
-<div class="search"><label for="resourceSearch">자료 검색</label><input class="field" id="resourceSearch" type="search" placeholder="제목, 내용, 공유한 사람"></div>
+<div class="search"><label for="resourceSearch">자료 검색</label><input class="field" id="resourceSearch" type="search" placeholder="제목, 내용, 분류, 링크"></div>
 <div><label for="resourceFilter">자료 분류</label><select class="field" id="resourceFilter"></select></div>
 <button class="btn" id="resourceReset" type="button">초기화</button>
 </div>
@@ -2327,14 +2327,14 @@ function renderResources(){
  const query=get('resourceSearch').value.trim().toLowerCase();
  const terms=query?query.split(/\s+/):[],category=get('resourceFilter').value;
  const visible=resources.filter(item=>{
-  const text=[item.title,item.note,item.name,item.category,item.url].join(' ').toLowerCase();
+  const text=[item.title,item.note,item.category,item.url].join(' ').toLowerCase();
   return (!category||item.category===category)&&terms.every(term=>text.includes(term));
  });
  get('resourceCount').textContent=visible.length+'개 자료';
  const list=get('resourceList');
  list.replaceChildren(...visible.map(item=>{
   const card=el('article','','resource-card'),url=safeResourceUrl(item.url);
-  card.append(el('span',item.category,'resource-category'),el('h2',item.title),el('p',[url?.hostname,item.name,item.date].filter(Boolean).join(' · '),'muted resource-meta'));
+  card.append(el('span',item.category,'resource-category'),el('h2',item.title),el('p',[url?.hostname,item.date].filter(Boolean).join(' · '),'muted resource-meta'));
   if(item.note)card.append(el('p',item.note,'resource-note'));
   const actions=el('div','','actions');
   if(url){const link=el('a','링크 열기','resource-open');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
