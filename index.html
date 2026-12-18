@@ -4661,14 +4661,14 @@ function formatVendorPhone(phone){
  const [,prefix,middle,last]=match;
  return isInternational?['+82',prefix.slice(1),middle,last].join('-'):[prefix,middle,last].join('-');
 }
-function groupVendorsByTrade(results){
+function groupVendorRows(entries,key){
  const groups=new Map();
- for(const entry of results){
-  const trade=(entry.trade??'').trim();
-  if(!groups.has(trade))groups.set(trade,[]);
-  groups.get(trade).push(entry);
+ for(const entry of entries){
+  const label=(entry[key]??'').trim();
+  if(!groups.has(label))groups.set(label,[]);
+  groups.get(label).push(entry);
  }
- return [...groups].map(([trade,entries])=>({trade,entries}));
+ return [...groups];
 }
 function compareVendors(a,b){
  const first=(a.trade??'').trim(),second=(b.trade??'').trim();
@@ -4677,18 +4677,22 @@ function compareVendors(a,b){
 function renderVendors(){
  const results=vendors.filter(entry=>matchesVendor(entry,get('vendorSearch').value))
   .sort(compareVendors);
- get('vendorCount').textContent=results.length+'개 업체';
- get('vendorRows').replaceChildren(...groupVendorsByTrade(results).flatMap(group=>group.entries.map((entry,index)=>{
-  const row=leaveRow([group.trade||'—',entry.name,entry.person||'—',entry.position||'—',formatVendorPhone(entry.phone),'']);
+ get('vendorCount').textContent=results.length+'개 연락처';
+ const trades=groupVendorRows(results,'trade');
+ get('vendorRows').replaceChildren(...trades.flatMap(([trade,contacts])=>
+  groupVendorRows(contacts,'name').flatMap(([company,people],companyIndex)=>people.map((entry,index)=>{
+  const row=leaveRow([trade||'—',company,entry.person||'—',entry.position||'—',formatVendorPhone(entry.phone),'']);
   const edit=button('수정',()=>openVendor(entry));
   edit.setAttribute('aria-label',entry.name+' 수정');
   const remove=button('삭제',()=>void deleteVendor(entry),'btn danger');
   remove.setAttribute('aria-label',entry.name+' 삭제');
   const actions=el('div','','vendor-row-actions');actions.append(edit,remove);row.cells[5].classList.add('vendor-actions-cell');row.cells[5].append(actions);
-  if(index===0)row.cells[0].rowSpan=group.entries.length;
+  if(index===0)row.cells[1].rowSpan=people.length;
+  else row.deleteCell(1);
+  if(companyIndex===0&&index===0)row.cells[0].rowSpan=contacts.length;
   else row.deleteCell(0);
   return row;
- })));
+ }))));
  if(!results.length){
   const row=leaveRow([vendors.length?'검색 결과가 없습니다.':'등록된 업체가 없습니다.']);
   row.cells[0].colSpan=6;get('vendorRows').append(row);
