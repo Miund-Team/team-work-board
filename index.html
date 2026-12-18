@@ -4439,6 +4439,7 @@ function resetPersonalCalendar(){
  calendarAccessToken='';calendarExpiresAt=0;calendarGoogleEvents=[];
  calendarConnectionChecked=false;calendarConnectionBusy=false;
  get('calendarConnect').hidden=false;get('calendarConnect').disabled=false;
+ get('calendarGuideOpen').hidden=false;
  get('calendarDisconnect').hidden=true;get('calendarDisconnect').disabled=false;
  get('calendarConnectionStatus').textContent='개인 캘린더 미연결';
  try{sessionStorage.removeItem('team-work-board:google-calendar-session');}catch{}
@@ -4496,6 +4497,7 @@ async function syncPersonalCalendar(action='token',details={}){
   calendarAccessToken=data.accessToken;calendarExpiresAt=Date.now()+data.expiresIn*1000;
   calendarConnectionChecked=true;
   connect.hidden=true;disconnect.hidden=false;
+  get('calendarGuideOpen').hidden=true;
   await loadPersonalCalendarMonth();
  }catch{
   if(current())status.textContent=action==='disconnect'?'연결을 해제하지 못했습니다. 다시 시도해 주세요.':
