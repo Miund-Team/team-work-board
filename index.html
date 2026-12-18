@@ -1207,7 +1207,7 @@ dialog::backdrop { background: #1a151875; }
 </section></main>
 <main id="leaveView" hidden>
 <header class="top"><h1>연차계획</h1></header>
-<div class="leave-tools"><div><label for="leaveYear">연도</label><select class="field" id="leaveYear"></select></div><button class="btn" id="allowanceOpen" type="button">보유 연차 설정</button><button class="btn primary" id="leaveAdd" type="button">연차·반차 등록</button></div>
+<div class="leave-tools"><div><label for="leaveYear">연도</label><select class="field" id="leaveYear"></select></div><button class="btn" id="allowanceOpen" type="button">보유 연차 설정</button><button class="btn primary" id="leaveAdd" type="button">연차·반차 등록</button><button class="btn" id="leaveImport2026" type="button" hidden>2026년 Google 연차 가져오기</button></div>
 <section class="leave-section"><h2>연차 현황</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">보유 연차</th><th scope="col">사용 연차</th><th scope="col">잔여 연차</th><th scope="col">오늘 근무 상태</th><th scope="col" id="leaveOrderHeading" hidden>표시 순서</th></tr></thead><tbody id="leaveTotals"></tbody></table></div></section>
 <section class="leave-section"><h2>연차·반차 내역</h2>
 <div class="leave-search"><div><label for="leaveSearch">내역 검색</label><input class="field" id="leaveSearch" type="search" placeholder="담당자, 날짜, 휴가 구분, 제출 상태"></div><button class="btn" id="leaveSearchReset" type="button">초기화</button></div>
@@ -1503,6 +1503,16 @@ dialog::backdrop { background: #1a151875; }
 <p class="feedback" id="leaveError" role="status"></p>
 <div class="actions"><button class="btn danger" id="leaveDelete" type="button" hidden>삭제</button><button class="btn" id="leaveCancel" type="button">닫기</button><button class="btn primary">저장</button></div>
 </form></dialog>
+<dialog id="leaveImport2026Dialog" aria-labelledby="leaveImport2026Title" style="width:min(980px,94vw)">
+<h2 id="leaveImport2026Title">2026년 Google 연차 가져오기</h2>
+<p class="muted">지난 일정은 제출완료, 앞으로의 일정은 예정으로 등록합니다.</p>
+<p id="leaveImport2026Summary" role="status"></p>
+<div class="table-wrap" style="max-height:55vh"><table class="leave-table">
+<thead><tr><th>Google 일정</th><th>담당자</th><th>기간</th><th>구분</th><th>휴가원</th><th>확인 결과</th></tr></thead>
+<tbody id="leaveImport2026Rows"></tbody></table></div>
+<div class="actions"><button class="btn" id="leaveImport2026Close" type="button">닫기</button>
+<button class="btn primary" id="leaveImport2026Commit" type="button" disabled>등록 가능 건 저장</button></div>
+</dialog>
 <dialog id="allowanceDialog" aria-labelledby="allowanceHeading"><form id="allowanceForm">
 <h2 id="allowanceHeading">보유 연차 설정</h2>
 <label for="allowancePerson">담당자 이름</label><input id="allowancePerson" class="field" list="leavePeople" required maxlength="60"><datalist id="leavePeople"></datalist>
@@ -1653,6 +1663,7 @@ async function save(chatChange=null){
    if(data.boardAlerts){boardAlerts=data.boardAlerts;drawProjects();}
   }
   feedback.textContent='';
+  return true;
  }catch(error){
   if(user?.id!==accountId)return;
   const message=error.message?.includes('BOARD_CONFLICT')
@@ -3009,6 +3020,7 @@ function renderLeave(){
  const canReorder=role==='admin';
  get('allowanceOpen').hidden=!role;
  get('leaveOrderHeading').hidden=!canReorder;
+ get('leaveImport2026').hidden=!canReorder;
  get('leaveAdd').disabled=role==='admin'?!allowances.length:!allowances.some(row=>row.person===leavePerson);
  get('leaveTotals').replaceChildren(...allowances.map((row,index)=>{
   const used=records.filter(item=>item.person===row.person&&countsAgainstAnnualLeave(item)).reduce((sum,item)=>sum+item.days,0);
@@ -4563,5 +4575,122 @@ get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalenda
 })();
 
 void init();
+
+function prepare2026LeaveRows(events){
+ const people=new Set(leaveData.allowances.filter(row=>row.year===2026).map(row=>row.person));
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+ const rows=[];
+ for(const event of events){
+  if(event.status==='cancelled')continue;
+  const title=(event.summary??'').trim();
+  const parts=title.match(/^\[([^\]]+)\]\s*(연차|반차|오전\s*반차|오후\s*반차)$/);
+  if(!parts||!(event.start?.date||event.start?.dateTime)||!(event.end?.date||event.end?.dateTime)){
+   rows.push({title,issue:'일정 제목 또는 날짜 확인'});continue;
+  }
+  const {first,last,exclusive}=calendarEventDates(event);
+  const inclusive=exclusive?new Date(Date.parse(last)-86400000).toISOString().slice(0,10):last;
+  const start=first<'2026-01-01'?'2026-01-01':first;
+  const end=inclusive>'2026-12-31'?'2026-12-31':inclusive;
+  if(start>end)continue;
+  const type=parts[2].replace(/\s/g,'');
+  for(const person of new Set(parts[1].split(',').map(name=>name.trim()).filter(Boolean))){
+   const issue=!people.has(person)?'2026년 보유 연차 설정에 없는 담당자':
+     type!=='연차'&&first!==inclusive?'여러 날짜에 걸친 반차 확인':
+     !calculateLeaveDays(type==='반차'?'오전반차':type,start,end)?'근무일 확인':'';
+   rows.push({title,person,start,end,type,issue,status:end<=today?'제출완료':'예정'});
+  }
+ }
+ return rows;
+}
+function plan2026LeaveImport(rows,existing){
+ const accepted=[];
+ const results=[];
+ for(const row of rows){
+  let issue=row.issue;
+  if(!issue&&row.type==='반차')issue='오전·오후 선택 필요';
+  if(!issue){
+   const overlaps=existing.concat(accepted).filter(item=>item.person===row.person&&item.start<=row.end&&item.end>=row.start);
+   if(overlaps.some(item=>item.start===row.start&&item.end===row.end&&item.type===row.type&&item.status!=='취소'))issue='동일 기록 있음';
+   else if(overlaps.some(item=>item.status==='취소'||item.type==='연차'||row.type==='연차'||item.type===row.type||!isHalfDayLeave(item.type)))issue='기존 기록 또는 가져올 일정과 날짜 중복';
+  }
+  if(!issue)accepted.push(row);
+  results.push(issue||'등록 가능');
+ }
+ return {accepted,results};
+}
+function setup2026LeaveImport(){
+ const dialog=get('leaveImport2026Dialog'),summary=get('leaveImport2026Summary'),body=get('leaveImport2026Rows');
+ const open=get('leaveImport2026'),commit=get('leaveImport2026Commit'),close=get('leaveImport2026Close');
+ let rows=[],viewer=null,committing=false;
+ const update=()=>{
+  const plan=plan2026LeaveImport(rows,leaveData.entries);
+  [...body.rows].forEach((tr,index)=>{tr.lastElementChild.textContent=plan.results[index];});
+  summary.textContent='등록 가능 '+plan.accepted.length+'건 · 확인 또는 제외 '+(rows.length-plan.accepted.length)+'건';
+  commit.disabled=!plan.accepted.length;
+  return plan.accepted;
+ };
+ dialog.addEventListener('cancel',event=>{if(committing)event.preventDefault();});
+ close.onclick=()=>dialog.close();
+ open.onclick=async()=>{
+  if(role!=='admin'||saving||!user)return;
+  viewer=user.id;const account=viewer;
+  rows=[];body.replaceChildren();commit.disabled=true;
+  summary.textContent='미우앤디자인 연차 캘린더에서 2026년 일정을 읽는 중…';dialog.showModal();open.disabled=true;
+  try{
+   if(!calendarAccessToken||calendarExpiresAt<=Date.now()+30000)await syncPersonalCalendar();
+   if(!dialog.open||user?.id!==account)return;
+   if(!calendarAccessToken)throw Error('구글 캘린더 메뉴에서 관리자 계정의 캘린더를 연결한 뒤 다시 시도해 주세요.');
+   const token=calendarAccessToken;
+   const list=await readGoogleCalendarPages('users/me/calendarList',{
+    minAccessRole:'reader',fields:'nextPageToken,items(id,summary,summaryOverride)'
+   },token);
+   const sources=list.filter(calendar=>calendar.summary==='미우앤디자인 연차'||calendar.summaryOverride==='미우앤디자인 연차');
+   if(sources.length!==1)throw Error('이름이 정확히 ‘미우앤디자인 연차’인 캘린더 하나를 찾을 수 있어야 합니다.');
+   const events=await readGoogleCalendarPages('calendars/'+encodeURIComponent(sources[0].id)+'/events',{
+    timeMin:'2026-01-01T00:00:00+09:00',timeMax:'2027-01-01T00:00:00+09:00',
+    singleEvents:'true',orderBy:'startTime',timeZone:'Asia/Seoul',maxResults:'250',fields:'nextPageToken,items(summary,start,end,status)'
+   },token);
+   if(!dialog.open||user?.id!==account)return;
+   rows=prepare2026LeaveRows(events);
+   for(const item of rows){
+    const tr=leaveRow([item.title,item.person??'',item.start===item.end?item.start??'':[item.start,item.end].join(' ~ '),item.type??'',item.status??'','']);
+    if(item.type==='반차'&&!item.issue){
+     const select=el('select','','field');
+     select.setAttribute('aria-label',item.person+' '+item.start+' 반차 구분');
+     select.append(option('','선택'),option('오전반차'),option('오후반차'));
+     select.onchange=()=>{item.type=select.value||'반차';update();};
+     tr.cells[3].replaceChildren(select);
+    }
+    body.append(tr);
+   }
+   update();
+  }catch(error){
+   if(dialog.open&&user?.id===account)summary.textContent=error.status===401?'Google 연결이 만료됐습니다. 구글 캘린더 메뉴에서 다시 연결해 주세요.':error.status?'Google 일정을 불러오지 못했습니다. 캘린더 읽기 권한을 확인해 주세요.':error.message;
+  }finally{open.disabled=false;}
+ };
+ commit.onclick=async()=>{
+  if(role!=='admin'||saving||committing||user?.id!==viewer)return;
+  const accepted=update();
+  if(!accepted.length)return;
+  const entries=accepted.map(({person,start,end,type,status})=>({
+   id:crypto.randomUUID(),person,start,end,type,status,days:calculateLeaveDays(type,start,end)
+  }));
+  committing=true;commit.disabled=true;close.disabled=true;
+  summary.textContent='연차계획에 저장 중…';
+  get('leaveYear').value='2026';
+  leaveData.entries.push(...entries);
+  try{
+   const saved=await save();
+   if(user?.id!==viewer){dialog.close();return;}
+   if(saved){dialog.close();renderLeave();get('leaveFeedback').textContent=entries.length+'건을 등록했습니다.';}
+   else {
+    const ids=new Set(entries.map(entry=>entry.id));
+    leaveData.entries=leaveData.entries.filter(entry=>!ids.has(entry.id));
+    renderLeave();summary.textContent='저장 결과를 확인하지 못했습니다. 창을 닫고 일정을 다시 불러와 확인해 주세요.';
+   }
+  }finally{committing=false;close.disabled=false;}
+ };
+}
+setup2026LeaveImport();
 </script>
 </html>
