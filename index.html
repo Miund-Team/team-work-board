@@ -1531,7 +1531,8 @@ dialog::backdrop { background: #1a151875; }
 <div><label for="vendorPerson">담당자</label><input class="field" id="vendorPerson" maxlength="50"></div>
 <div><label for="vendorPosition">직급</label><input class="field" id="vendorPosition" maxlength="50"></div>
 </div>
-<label for="vendorPhone">전화번호</label><input class="field" id="vendorPhone" type="tel" required maxlength="35" placeholder="02-0000-0000">
+<label for="vendorPhone">전화번호</label><input class="field" id="vendorPhone" type="tel" required maxlength="35" placeholder="02-0000-0000" aria-describedby="vendorPhoneWarning">
+<p class="feedback" id="vendorPhoneWarning" role="status" hidden></p>
 <label for="vendorEmail">이메일</label><input class="field" id="vendorEmail" type="email" maxlength="254" placeholder="name@example.com">
 <p class="feedback" id="vendorError" role="status"></p>
 <div class="actions"><button class="btn" id="vendorCancel" type="button">닫기</button><button class="btn primary" type="submit">저장</button></div>
@@ -4748,6 +4749,7 @@ async function loadVendors(){
   if(data.length<500)break;
  }
  vendors=records;
+ if(get('vendorDialog').open)updateVendorPhoneWarning();
  renderVendors();
  feedback.textContent='';
 }
@@ -4779,14 +4781,27 @@ async function deleteVendor(entry){
   }
  }finally{vendorSaving=false;}
 }
+function vendorPhoneKey(value){
+ const digits=value.replace(/\D/g,'');
+ return value.startsWith('+82')?'0'+digits.slice(2).replace(/^0/,''):digits;
+}
+function updateVendorPhoneWarning(){
+ const phone=get('vendorPhone').value.trim();
+ const warning=get('vendorPhoneWarning');
+ const duplicate=validVendorPhone(phone)&&vendors.some(entry=>
+  entry.id!==vendorEditing?.id&&vendorPhoneKey(entry.phone)===vendorPhoneKey(phone));
+ warning.textContent=duplicate?'이미 등록된 번호입니다.':'';
+ warning.hidden=!duplicate;
+}
 function openVendor(entry=null){
  if(!user||!role||saving)return;
  vendorEditing=entry;
  get('vendorForm').reset();get('vendorError').textContent='';
  get('vendorDialogTitle').textContent=entry?'업체 수정':'업체 등록';
  for(const field of vendorFields)get('vendor'+field).value=entry?.[field.toLowerCase()]??'';
- get('vendorDialog').showModal();
+ updateVendorPhoneWarning();get('vendorDialog').showModal();
 }
+get('vendorPhone').addEventListener('input',updateVendorPhoneWarning);
 get('vendorSearch').oninput=renderVendors;
 get('vendorReset').onclick=()=>{get('vendorSearch').value='';renderVendors();get('vendorSearch').focus();};
 get('vendorAdd').onclick=()=>openVendor();
