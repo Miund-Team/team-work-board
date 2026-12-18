@@ -470,7 +470,13 @@ button,input,select,textarea{font-family:inherit}
 
 .login-policy-links { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; max-width: calc(100vw - 32px); padding: 7px 10px; border-radius: 8px; background: var(--paper); font-size: 13px; }
 .login-policy-links a { color: var(--muted); text-underline-offset: 3px; }
-#vendorView .vendor-actions-heading,#vendorView .vendor-actions-cell{width:1%;white-space:nowrap;text-align:right}
+#vendorView .vendor-table{width:100%;min-width:72em;table-layout:fixed}
+#vendorView .vendor-col-trade,#vendorView .vendor-col-name{width:calc(18% - 1.44em)}
+#vendorView .vendor-col-person,#vendorView .vendor-col-position{width:calc(10% - .8em)}
+#vendorView .vendor-col-phone,#vendorView .vendor-col-email{width:calc(22% - 1.76em)}
+#vendorView .vendor-col-actions{width:8em}
+#vendorView .vendor-table td{white-space:normal;overflow-wrap:anywhere}
+#vendorView .vendor-actions-heading,#vendorView .vendor-actions-cell{white-space:nowrap;text-align:right}
 #vendorView td[rowspan]{vertical-align:middle;border-bottom:1px solid var(--line,#e5e5e5)}
 #vendorView .vendor-row-actions{display:flex;justify-content:flex-end;gap:6px}
 #vendorView .vendor-row-actions .btn{min-height:28px;padding:2px 8px;font-size:12px;line-height:1.35}
@@ -1274,11 +1280,11 @@ dialog::backdrop { background: #1a151875; }
 <main id="vendorView" aria-labelledby="vendorHeading" hidden>
 <header class="top"><h1 id="vendorHeading">업체 연락처</h1><button class="btn primary" id="vendorAdd" type="button">업체 등록</button></header>
 <div class="filters resource-filters">
-<div class="search"><label for="vendorSearch">연락처 검색</label><input class="field" id="vendorSearch" type="search" placeholder="공종, 업체명, 담당자, 직급, 전화번호"></div>
+<div class="search"><label for="vendorSearch">연락처 검색</label><input class="field" id="vendorSearch" type="search" placeholder="공종, 업체명, 담당자, 직급, 전화번호, 이메일"></div>
 <button class="btn" id="vendorReset" type="button">초기화</button>
 </div>
 <p class="summary muted" id="vendorCount" role="status"></p>
-<div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">공종</th><th scope="col">업체명</th><th scope="col">담당자</th><th scope="col">직급</th><th scope="col">전화번호</th><th scope="col" class="vendor-actions-heading" aria-label="수정 및 삭제"></th></tr></thead><tbody id="vendorRows"></tbody></table></div>
+<div class="table-wrap"><table class="leave-table vendor-table"><colgroup><col class="vendor-col-trade"><col class="vendor-col-name"><col class="vendor-col-person"><col class="vendor-col-position"><col class="vendor-col-phone"><col class="vendor-col-email"><col class="vendor-col-actions"></colgroup><thead><tr><th scope="col">공종</th><th scope="col">업체명</th><th scope="col">담당자</th><th scope="col">직급</th><th scope="col">전화번호</th><th scope="col">이메일</th><th scope="col" class="vendor-actions-heading" aria-label="수정 및 삭제"></th></tr></thead><tbody id="vendorRows"></tbody></table></div>
 <p class="feedback" id="vendorFeedback" role="status"></p>
 </main>
 <main id="childcareView" aria-labelledby="childcareHeading" hidden>
@@ -1526,6 +1532,7 @@ dialog::backdrop { background: #1a151875; }
 <div><label for="vendorPosition">직급</label><input class="field" id="vendorPosition" maxlength="50"></div>
 </div>
 <label for="vendorPhone">전화번호</label><input class="field" id="vendorPhone" type="tel" required maxlength="35" placeholder="02-0000-0000">
+<label for="vendorEmail">이메일</label><input class="field" id="vendorEmail" type="email" maxlength="254" placeholder="name@example.com">
 <p class="feedback" id="vendorError" role="status"></p>
 <div class="actions"><button class="btn" id="vendorCancel" type="button">닫기</button><button class="btn primary" type="submit">저장</button></div>
 </form></dialog>
@@ -4640,9 +4647,9 @@ get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalenda
 let vendors=[];
 
 let vendorEditing=null,vendorSaving=false;
-const vendorFields=['Name','Trade','Person','Position','Phone'];
+const vendorFields=['Name','Trade','Person','Position','Phone','Email'];
 function matchesVendor(entry,query){
- const searchable=[entry.name,entry.trade,entry.person,entry.position,entry.phone].join(' ').toLowerCase();
+ const searchable=[entry.name,entry.trade,entry.person,entry.position,entry.phone,entry.email].join(' ').toLowerCase();
  const phoneDigits=entry.phone.replace(/\D/g,'');
  return query.trim().toLowerCase().split(/\s+/).every(term=>
   searchable.includes(term)||(/^[+\d().-]+$/.test(term)&&/\d/.test(term)&&phoneDigits.includes(term.replace(/\D/g,''))));
@@ -4681,12 +4688,12 @@ function renderVendors(){
  const trades=groupVendorRows(results,'trade');
  get('vendorRows').replaceChildren(...trades.flatMap(([trade,contacts])=>
   groupVendorRows(contacts,'name').flatMap(([company,people],companyIndex)=>people.map((entry,index)=>{
-  const row=leaveRow([trade||'—',company,entry.person||'—',entry.position||'—',formatVendorPhone(entry.phone),'']);
+  const row=leaveRow([trade||'—',company,entry.person||'—',entry.position||'—',formatVendorPhone(entry.phone),entry.email||'—','']);
   const edit=button('수정',()=>openVendor(entry));
   edit.setAttribute('aria-label',entry.name+' 수정');
   const remove=button('삭제',()=>void deleteVendor(entry),'btn danger');
   remove.setAttribute('aria-label',entry.name+' 삭제');
-  const actions=el('div','','vendor-row-actions');actions.append(edit,remove);row.cells[5].classList.add('vendor-actions-cell');row.cells[5].append(actions);
+  const actions=el('div','','vendor-row-actions');actions.append(edit,remove);row.cells[6].classList.add('vendor-actions-cell');row.cells[6].append(actions);
   if(index===0)row.cells[1].rowSpan=people.length;
   else row.deleteCell(1);
   if(companyIndex===0&&index===0)row.cells[0].rowSpan=contacts.length;
@@ -4695,7 +4702,7 @@ function renderVendors(){
  }))));
  if(!results.length){
   const row=leaveRow([vendors.length?'검색 결과가 없습니다.':'등록된 업체가 없습니다.']);
-  row.cells[0].colSpan=6;get('vendorRows').append(row);
+  row.cells[0].colSpan=7;get('vendorRows').append(row);
  }
 }
 
@@ -4708,7 +4715,7 @@ async function loadVendors(){
  feedback.textContent='연락처를 불러오는 중…';
  const records=[];
  for(let offset=0;;offset+=500){
-  const {data,error}=await client.from('work_board_vendor_contacts').select('id,name,trade,person,position,phone,revision').order('id').range(offset,offset+499);
+  const {data,error}=await client.from('work_board_vendor_contacts').select('id,name,trade,person,position,phone,email,revision').order('id').range(offset,offset+499);
   if(request!==vendorRequest||user?.id!==viewer)return;
   if(error){feedback.textContent='업체 연락처를 불러오지 못했습니다.';return;}
   records.push(...data);
