@@ -145,7 +145,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .overview{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(112px,max-content);align-items:stretch}
 .overview .overview-notice{background:#f2f9f5;color:#235744;border-color:#e2eee7}
 .overview .overview-memo{background:#f1f6fc;color:#365575;border-color:#e2ebf5}
-.overview .overview-unread{background:#fff9e9;color:#684f1c;border-color:#f4ecd6;padding:9px 11px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.overview .overview-unread, #studioView .studio-unread-metric{background:#fff9e9;color:#684f1c;border-color:#f4ecd6;padding:9px 11px;text-align:center;display:flex;flex-direction:column;justify-content:center}
 .overview .overview-unread dt{font-size:13px}
 .overview .overview-unread dd{font-size:23px}
 @media(max-width:720px){.overview{grid-template-columns:repeat(2,minmax(0,1fr))}.overview .overview-unread{justify-self:start}}
@@ -498,6 +498,26 @@ button,input,select,textarea{font-family:inherit}
 .sidebar .project-row.has-project-activity{position:relative}
 .sidebar .project-row.has-project-activity::before{content:"";position:absolute;inset-inline-start:3px;top:50%;transform:translateY(-50%);width:3px;height:13px;border-radius:3px;background:var(--accent,#245541);pointer-events:none;z-index:1}
 .sidebar .project-row.has-project-activity>.project{padding-inline-start:13px}
+.custom-theme-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.custom-theme-colors label{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:7px}
+.custom-theme-colors input{display:block;width:100%;height:34px;margin-top:4px;border:0;background:none;cursor:pointer}
+.theme-preview{display:grid;grid-template-columns:1fr 2fr;margin-top:10px;border:1px solid var(--line,#ddd);border-radius:8px;overflow:hidden;font-size:13px}
+.theme-preview span{padding:8px}
+.theme-preview-sidebar{background:var(--theme-preview-sidebar,#151415);color:var(--theme-preview-sidebar-ink,#fff)}
+.theme-preview-paper{background:var(--paper,#fff);color:var(--ink,#232225)}
+.theme-preview-paper strong{margin-inline-start:6px;border-radius:5px;padding:2px 6px;background:var(--accent,#bb431b);color:var(--theme-preview-accent-ink,#fff)}
+#nicknameForm .theme-save-row{justify-content:flex-start;align-items:center;margin-top:8px}
+:root[data-custom-theme]{background:var(--custom-background)}
+[data-custom-theme] .sidebar,[data-custom-theme] .sidebar .demo-switch .field{background:var(--custom-sidebar);color:var(--custom-sidebar-ink);border-color:var(--custom-sidebar-line)}
+[data-custom-theme] .sidebar .demo-switch label,[data-custom-theme] .sidebar h2,[data-custom-theme] .sidebar .menu-graphic{color:var(--custom-sidebar-ink)}
+[data-custom-theme] .sidebar .project:hover,[data-custom-theme] .sidebar .selected-project .current-project{background:var(--custom-sidebar-active);color:var(--custom-sidebar-ink);border-color:var(--custom-sidebar-line)}
+[data-custom-theme] .sidebar .menu-divider{background:var(--custom-sidebar-line)}
+[data-custom-theme] .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--theme-preview-accent-ink)}
+[data-custom-theme] .studio-fill{background:var(--accent)}
+[data-custom-theme] .studio-track,[data-custom-theme] .studio-metric,[data-custom-theme] .board-new{background:var(--accent-soft)}
+[data-custom-theme] .studio-ratio,[data-custom-theme] .text-button,[data-custom-theme] a,[data-custom-theme] .top .account,[data-custom-theme] .board-new,[data-custom-theme] .studio-deadline-urgent,[data-custom-theme] .studio-deadline-tag{color:var(--custom-accent-ink)}
+[data-custom-theme] .sidebar .project-row.has-project-activity::before{background:var(--custom-sidebar-accent)}
+[data-custom-theme] :is(button,input,select,textarea,.work-content):focus-visible{outline-color:var(--custom-accent-ink)}
 </style>
 <style id="themeOrange">/* Monochrome test theme with a warm orange accent. */
 :root {
@@ -591,7 +611,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-color: var(--line);
   color: var(--ink);
 }
-.overview .overview-unread, .bingo-message, .race-round {
+.overview .overview-unread, #studioView .studio-unread-metric, .bingo-message, .race-round {
   background: var(--accent-soft);
   border-color: #f0d7ca;
   color: #853619;
@@ -717,7 +737,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-color: var(--line);
   color: var(--ink);
 }
-.overview .overview-unread, .bingo-message, .race-round {
+.overview .overview-unread, #studioView .studio-unread-metric, .bingo-message, .race-round {
   background: var(--accent-soft);
   border-color: #d4e6da;
   color: #2b5e47;
@@ -843,7 +863,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-color: var(--line);
   color: var(--ink);
 }
-.overview .overview-unread, .bingo-message, .race-round {
+.overview .overview-unread, #studioView .studio-unread-metric, .bingo-message, .race-round {
   background: var(--accent-soft);
   border-color: #e9d7a1;
   color: #694900;
@@ -969,7 +989,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-color: var(--line);
   color: var(--ink);
 }
-.overview .overview-unread, .bingo-message, .race-round {
+.overview .overview-unread, #studioView .studio-unread-metric, .bingo-message, .race-round {
   background: var(--accent-soft);
   border-color: #cfdef1;
   color: #204671;
@@ -1095,7 +1115,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-color: var(--line);
   color: var(--ink);
 }
-.overview .overview-unread, .bingo-message, .race-round {
+.overview .overview-unread, #studioView .studio-unread-metric, .bingo-message, .race-round {
   background: var(--accent-soft);
   border-color: #d9dde0;
   color: #33383e;
@@ -1515,7 +1535,13 @@ dialog::backdrop { background: #1a151875; }
 <dialog id="nicknameDialog" aria-labelledby="nicknameHeading">
 <form id="nicknameForm"><h2 id="nicknameHeading">닉네임 설정</h2>
 <label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
-<div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기본 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option></select></div>
+<div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기본 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option><option value="custom">색 직접 조합</option></select><div id="customThemeColors" class="custom-theme-colors" hidden>
+ <label for="customSidebarColor">사이드바<input id="customSidebarColor" type="color" value="#151415"></label>
+ <label for="customBackgroundColor">본문 배경<input id="customBackgroundColor" type="color" value="#eeeff2"></label>
+ <label for="customAccentColor">포인트<input id="customAccentColor" type="color" value="#bb431b"></label>
+</div>
+<div class="theme-preview" id="themePreview" aria-label="테마 미리보기"><span class="theme-preview-sidebar">사이드바</span><span class="theme-preview-paper">본문 <strong>포인트</strong></span></div>
+<div class="actions theme-save-row"><button class="btn" type="button" id="themeSave">테마 저장</button><p class="muted" id="themeSaveStatus" role="status"></p></div></div>
 <section class="theme-switch" aria-labelledby="desktopChatHeading">
  <h3 id="desktopChatHeading">업무 배정·채팅 Windows 알림</h3>
  <p class="muted" id="desktopChatStatus" role="status"></p>
@@ -1799,6 +1825,7 @@ async function save(chatChange=null){
  }
 }
 function clearSession(){
+ loadPersonalTheme(null);
  projectActivitySeen=null;
  resetSharedMenu();
  vendorRequest++;vendors=[];get('vendorView').hidden=true;get('vendorSearch').value='';get('vendorDialog').close();
@@ -1822,6 +1849,7 @@ async function enterBoard(session){
  if(!session)return;
  if(user?.id===session.user.id&&!get('app').hidden)return;
  clearSession();user=session.user;
+ loadPersonalTheme(user.id);
  const {data,error}=await client.from('work_board_members') .select('role,team_id,is_middle_manager,leave_person').eq('user_id',user.id).maybeSingle();
  if(error||!data)throw new Error('등록된 팀원만 접속할 수 있습니다. 관리자에게 팀원 등록을 요청하세요.');
  role=data.role==='admin'?'admin':data.is_middle_manager?'middle_manager':data.role;
@@ -2402,13 +2430,13 @@ function projectNote(notes,name){
 function drawProjectNotes(){
  get('noticeContent').textContent=projectNote(projectNotices,project)||'등록된 공지사항이 없습니다.';
  get('memoContent').textContent=projectNote(projectMemos,project)||'등록된 메모가 없습니다.';
- get('noticeEdit').hidden=!(role==='admin'||role==='middle_manager')||!project;
+ get('noticeEdit').hidden=!role||!project;
  get('memoEdit').hidden=!role||!project;
 }
 let editingProjectNote=null;
 function editProjectNote(kind){
  const notice=kind==='notice';
- if(!role||!project||saving||(notice&&!(role==='admin'||role==='middle_manager')))return;
+ if(!role||!project||saving)return;
  editingProjectNote={kind,projectName:project};
  get('noticeDialogTitle').textContent=notice?'공지사항 수정':'메모 수정';
  get('noticeDraftLabel').textContent=notice?'공지 내용':'메모 내용';
@@ -2422,7 +2450,7 @@ get('noticeForm').onsubmit=e=>{
  e.preventDefault();
  if(!role||saving||!editingProjectNote)return;
  const {kind,projectName}=editingProjectNote,notice=kind==='notice';
- if(!choices('project').includes(projectName)||(notice&&!(role==='admin'||role==='middle_manager')))return;
+ if(!choices('project').includes(projectName))return;
  const text=get('noticeDraft').value.trim().slice(0,2000);
  const previous=notice?projectNotices:projectMemos;
  const updated=text?{...previous,[projectName]:text}:{...previous};
@@ -2510,11 +2538,11 @@ function studioUpcomingDeadlines(tasks,today,states){
  const dayMs=86400000;
  return tasks.filter(task=>isStudioOpen(task,states)&&task.due)
   .map(task=>({task,days:(Date.parse(task.due+'T00:00:00Z')-midnight)/dayMs}))
-  .filter(({days})=>days>=0&&days<=3)
+  .filter(({days})=>days>=0&&days<=5)
   .sort((a,b)=>a.days-b.days)
   .map(({task,days})=>({task,urgent:days<=1}));
 }
-function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice,states){
+function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice,states,unreadMessages){
  const card=el('article','','studio-progress');
  const total=projectTasks.length;
  const counts=new Map();
@@ -2547,9 +2575,10 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  fill.style.width=percent+'%';track.append(fill);
  card.append(heading,track);
  const metricGrid=el('div','','studio-metrics');
- const metrics=studioSummaryStates.map(status=>[status,counts.get(status)??0]);
+ const metrics=[...studioSummaryStates.map(status=>[status,counts.get(status)??0]),['읽지 않은 메시지',unreadMessages??'—']];
  metricGrid.replaceChildren(...metrics.map(([label,count])=>{
-  const item=el('div',label,'studio-metric');
+  const item=el('div',label,label==='읽지 않은 메시지'?'studio-metric studio-unread-metric':'studio-metric');
+  if(label==='읽지 않은 메시지'&&unreadMessages==null)item.title='소속 팀의 업무 채팅만 집계합니다.';
   item.append(el('strong',String(count)));return item;
  }));
  card.append(metricGrid);
@@ -2582,16 +2611,18 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  }
  const deadlines=el('details','','studio-team studio-deadlines'),deadlineList=el('div','','studio-deadline-list');
  deadlines.open=true;
- deadlineList.append(upcoming.length?list:el('p','3일 이내 마감이 없습니다.'));
- deadlines.append(el('summary','다가오는 마감 · 3일 이내'),deadlineList);card.append(deadlines);
+ deadlineList.append(upcoming.length?list:el('p','5일 이내 마감이 없습니다.'));
+ deadlines.append(el('summary','다가오는 마감 · 5일 이내'),deadlineList);card.append(deadlines);
  return card;
 }
 function renderStudioGroups(groups,all){
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+ const unreadByProject=new Map();
+ for(const task of tasks)unreadByProject.set(task.project,(unreadByProject.get(task.project)??0)+unreadCount(task));
  const sections=groups.map(group=>{
   const section=el('section','','studio-team-group');
   if(all)section.append(el('h2',group.teamName));
-  const cards=group.projects.map(name=>studioProjectCard(name,group.tasks.filter(task=>task.project===name),today,group.teamId===teamId,studioProgressValues.get(progressKey(group.teamId,name)),group.projectNotices?.[name],group.statuses));
+  const cards=group.projects.map(name=>studioProjectCard(name,group.tasks.filter(task=>task.project===name),today,group.teamId===teamId,studioProgressValues.get(progressKey(group.teamId,name)),group.projectNotices?.[name],group.statuses,group.teamId===teamId?(unreadByProject.get(name)??0):null));
   section.append(...(cards.length?cards:[el('p','등록된 프로젝트가 없습니다.','muted')]));
   return section;
  });
@@ -4751,28 +4782,109 @@ get('calendarPrevious').onclick=()=>changeCalendarMonth(-1);
 get('calendarNext').onclick=()=>changeCalendarMonth(1);
 get('calendarToday').onclick=()=>{calendarSelected=calendarToday();renderCalendarBoard();void syncPersonalCalendar();};
 
-(() => {
- const key='project-studio-color-theme';
- const selector=document.getElementById('themePreference');
- const styles=new Map(Array.from(selector.options,({value})=>[
-  value,document.getElementById('theme'+value[0].toUpperCase()+value.slice(1))
- ]));
- const apply=value=>{
-  for(const [name,style] of styles)style.media=name===value?'all':'not all';
-  selector.value=value;
+const themeDefaults={sidebar:'#151415',background:'#eeeff2',accent:'#bb431b'};
+const themePresets={
+ orange:{sidebar:'#151415',accent:'#bb431b'},
+ green:{sidebar:'#233a30',accent:'#24664e'},
+ yellow:{sidebar:'#3c3120',accent:'#805600'},
+ blue:{sidebar:'#253649',accent:'#25558d'},
+ black:{sidebar:'#1c1d20',accent:'#33383f'}
+};
+const themeSelector=get('themePreference');
+const themeInputs={sidebar:get('customSidebarColor'),background:get('customBackgroundColor'),accent:get('customAccentColor')};
+const themeStyles=new Map(Object.keys(themePresets).map(value=>[value,get('theme'+value[0].toUpperCase()+value.slice(1))]));
+const rootTheme=document.documentElement;
+const themeColors=/^#[0-9a-f]{6}$/i;
+function mixThemeColor(a,b,ratio){
+ const channels=color=>color.slice(1).match(/../g).map(value=>parseInt(value,16));
+ const target=channels(b);
+ return '#'+channels(a).map((channel,index)=>Math.round(channel*(1-ratio)+target[index]*ratio).toString(16).padStart(2,'0')).join('');
+}
+function themeLuminance(color){
+ const rgb=color.slice(1).match(/../g).map(value=>parseInt(value,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+}
+function themeContrast(a,b){
+ const [x,y]=[themeLuminance(a),themeLuminance(b)].sort((a,b)=>b-a);
+ return (x+.05)/(y+.05);
+}
+function contrastingThemeInk(color){
+ return themeContrast(color,'#ffffff')>=themeContrast(color,'#000000')?'#ffffff':'#000000';
+}
+function adjustThemeContrast(color,bg,limit){
+ if(themeContrast(color,bg)>=limit)return color;
+ const ink=contrastingThemeInk(bg);
+ for(let i=1;i<=20;i++){
+  const adjusted=mixThemeColor(color,ink,i/20);
+  if(themeContrast(adjusted,bg)>=limit)return adjusted;
+ }
+ return ink;
+}
+function cleanTheme(value){
+ const mode=value?.mode==='custom'||Object.hasOwn(themePresets,value?.mode)?value.mode:'orange';
+ return {mode,colors:Object.fromEntries(Object.keys(themeDefaults).map(key=>[key,themeColors.test(value?.colors?.[key]??'')?value.colors[key]:themeDefaults[key]]))};
+}
+function applyPersonalTheme(value){
+ const {mode,colors}=cleanTheme(value),custom=mode==='custom';
+ const preview=custom?colors:themePresets[mode];
+ for(const [name,style] of themeStyles)style.media=name===(custom?'orange':mode)?'all':'not all';
+ rootTheme.toggleAttribute('data-custom-theme',custom);
+ themeSelector.value=mode;
+ get('customThemeColors').hidden=!custom;
+ const props={
+  '--theme-preview-sidebar':preview.sidebar,'--theme-preview-sidebar-ink':contrastingThemeInk(preview.sidebar),
+  '--theme-preview-accent-ink':contrastingThemeInk(preview.accent)
  };
- let stored='orange';
+ if(custom){
+  const {sidebar,background,accent}=colors;
+  const sidebarInk=contrastingThemeInk(sidebar),accentInk=contrastingThemeInk(accent);
+  const paper=mixThemeColor(background,'#ffffff',.83),soft=mixThemeColor(accent,'#ffffff',.89);
+  Object.assign(props,{
+   '--custom-sidebar':sidebar,'--custom-sidebar-ink':sidebarInk,
+   '--custom-sidebar-active':mixThemeColor(sidebar,accent,.14),
+   '--custom-sidebar-line':mixThemeColor(sidebar,sidebarInk,.35),
+   '--custom-sidebar-accent':adjustThemeContrast(accent,sidebar,3),
+   '--custom-background':background,'--paper':paper,'--project-surface':paper,
+   '--accent':accent,'--accent-hover':mixThemeColor(accent,accentInk==='#ffffff'?'#000000':'#ffffff',.12),
+   '--accent-soft':soft,'--custom-accent-ink':adjustThemeContrast(accent,soft,4.5)
+  });
+ }
+ for(const property of customThemeProperties)rootTheme.style.removeProperty(property);
+ for(const [key,value] of Object.entries(props))rootTheme.style.setProperty(key,value);
+ customThemeProperties=Object.keys(props);
+}
+let customThemeProperties=[];
+let savedPersonalTheme=cleanTheme(null);
+function personalThemeKey(account){return 'project-studio-personal-theme:'+account;}
+function loadPersonalTheme(account){
+ let stored=null;
  try{
-  const value=localStorage.getItem(key);
-  if(styles.has(value))stored=value;
+  if(account){
+   const value=localStorage.getItem(personalThemeKey(account));
+   stored=value?JSON.parse(value):{mode:localStorage.getItem('project-studio-color-theme')};
+  }
  }catch{}
- apply(stored);
- selector.addEventListener('change',()=>{
-  const value=selector.value;
-  apply(value);
-  try{localStorage.setItem(key,value);}catch{}
- });
-})();
+ savedPersonalTheme=cleanTheme(stored);
+ for(const [key,input] of Object.entries(themeInputs))input.value=savedPersonalTheme.colors[key];
+ applyPersonalTheme(savedPersonalTheme);
+ get('themeSaveStatus').textContent='';
+}
+function readThemeInputs(){
+ return cleanTheme({mode:themeSelector.value,colors:Object.fromEntries(Object.entries(themeInputs).map(([key,input])=>[key,input.value]))});
+}
+function previewPersonalTheme(){
+ applyPersonalTheme(readThemeInputs());get('themeSaveStatus').textContent='미리보기 · 저장하면 유지됩니다.';
+}
+themeSelector.addEventListener('change',previewPersonalTheme);
+for(const input of Object.values(themeInputs))input.addEventListener('input',previewPersonalTheme);
+get('themeSave').onclick=()=>{
+ if(!user)return;
+ const value=readThemeInputs();
+ try{localStorage.setItem(personalThemeKey(user.id),JSON.stringify(value));}
+ catch{get('themeSaveStatus').textContent='이 브라우저에 테마를 저장하지 못했습니다.';return;}
+ savedPersonalTheme=value;applyPersonalTheme(value);get('themeSaveStatus').textContent='테마가 저장되었습니다.';
+};
+get('nicknameDialog').addEventListener('close',()=>loadPersonalTheme(user?.id));
 
 let vendors=[];
 
