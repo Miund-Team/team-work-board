@@ -1706,6 +1706,7 @@ async function save(chatChange=null){
  }
 }
 function clearSession(){
+ resetSharedMenu();
  vendorRequest++;vendors=[];get('vendorView').hidden=true;get('vendorSearch').value='';get('vendorDialog').close();
  studioProgressValues=new Map();studioProgressProject=null;
  resetServerIndexSession();
@@ -1736,7 +1737,7 @@ async function enterBoard(session){
  if(teamError||!team)throw new Error('소속 팀을 불러오지 못했습니다. 팀 등록을 확인해 주세요.');
  teamName=team.name;homeTeamName=teamName;
  try{readCounts=JSON.parse(localStorage.getItem('work-board-reads:'+user.id))??{};}catch{}
- await refresh(true);
+ await Promise.all([refresh(true),refreshSharedMenu(true)]);
  updateAccountLabel();
  get('settingsOpen').hidden=!(role==='admin'||role==='middle_manager');get('loginPanel').hidden=true;get('app').hidden=false;
  if(revision<0){clearSession();throw new Error('업무 보드를 불러오지 못했습니다. Supabase 설정을 확인해 주세요.');}
@@ -1843,8 +1844,8 @@ async function init(){
   }
  }catch(error){await client.auth.signOut({scope:'local'});clearSession();get('authNotice').textContent=error.message;}
 }
-setInterval(()=>void refresh(),4000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+setInterval(()=>{void refresh();if(!document.hidden)void refreshSharedMenu();},4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){void refresh();void refreshSharedMenu();}});
 function choices(key){return catalog[key];}
 function updateOptions(){
  for(const key of ['stage','category','owner'])get(key+'Options').replaceChildren(...choices(key).map(v=>option(v)));
@@ -1884,38 +1885,64 @@ window.addEventListener('resize',fitProjectNames);
 document.fonts?.ready.then(fitProjectNames);
 document.fonts?.addEventListener('loadingdone',fitProjectNames);
 const projectMenuKey=name=>'project:'+name;
-function menuItems(){
- const projects=choices('project').map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
- const pages=boardPages.map(item=>({...item,page:item.key}));
- const items=new Map([...projects,...pages].map(item=>[item.key,item]));
- const arranged=[];
- const dividers=new Set();
- for(const key of sidebarOrder){
-  if(items.has(key)){arranged.push(items.get(key));items.delete(key);}
+
+const defaultSharedMenu=['teamChat','calendar','leave','suggestions','resources','vendors','childcare','tools','serverIndex','racing','bingo'];
+let sharedMenuOrder=[],sharedMenuRevision=-1,sharedMenuLoading=false,sharedMenuSaving=false,sharedMenuSession=0;
+function publicMenuItems(order=sharedMenuOrder){
+ const pages=new Map(boardPages.map(item=>[item.key,{...item,page:item.key}]));
+ const items=[],dividers=new Set();
+ for(const key of [...order,...defaultSharedMenu,...pages.keys()]){
+  if(pages.has(key)){items.push(pages.get(key));pages.delete(key);}
   else if(typeof key==='string'&&/^divider:[a-z0-9-]+$/i.test(key)&&!dividers.has(key)){
-   dividers.add(key);arranged.push({key,label:'구분선',page:'divider'});
+   dividers.add(key);items.push({key,label:'구분선',page:'divider'});
   }
  }
- for(const item of projects){
-  if(!items.has(item.key))continue;
-  const lastProject=arranged.findLastIndex(row=>row.page==='projects');
-  arranged.splice(lastProject+1,0,item);items.delete(item.key);
- }
- arranged.push(...items.values());
- const [calendar]=arranged.splice(arranged.findIndex(item=>item.page==='calendar'),1);
- const leaveIndex=arranged.findIndex(item=>item.page==='leave');
- arranged.splice(leaveIndex,0,calendar);
- const toolsIndex=arranged.findIndex(item=>item.page==='tools');
- const [tools]=arranged.splice(toolsIndex,1);
- const childcareIndex=arranged.findIndex(item=>item.page==='childcare');
- const [childcare]=arranged.splice(childcareIndex,1);
- const serverIndexPosition=arranged.findIndex(item=>item.page==='serverIndex');
- const [serverIndex]=arranged.splice(serverIndexPosition,1);
- const gameIndex=arranged.findIndex(item=>item.page==='racing');
- arranged.splice(gameIndex,0,childcare,tools,serverIndex);
- const [bingo]=arranged.splice(arranged.findIndex(item=>item.page==='bingo'),1);
- arranged.push(bingo);
- return arranged;
+ return items;
+}
+function menuItems(){
+ const projects=choices('project').map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
+ return [...projects,...publicMenuItems()];
+}
+function resetSharedMenu(){
+ sharedMenuSession++;sharedMenuOrder=[];sharedMenuRevision=-1;sharedMenuLoading=false;sharedMenuSaving=false;
+}
+async function refreshSharedMenu(force=false){
+ if(!user||sharedMenuLoading||(!force&&sharedMenuSaving))return;
+ const session=sharedMenuSession;
+ sharedMenuLoading=true;
+ try{
+  const {data,error}=await readSharedMenu();
+  if(session!==sharedMenuSession||error||!data||data.revision<=sharedMenuRevision)return;
+  sharedMenuRevision=data.revision;sharedMenuOrder=data.menu_order;
+  drawProjects();
+  if(get('settings').open&&get('settingsKind').value==='menu')drawMenuSettings(get('settingsList'));
+ }catch{}finally{if(session===sharedMenuSession)sharedMenuLoading=false;}
+}
+async function saveSharedMenu(order){
+ if(role!=='admin'||sharedMenuSaving)return;
+ const feedback=get('settingsError'),session=sharedMenuSession;
+ if(sharedMenuRevision<0){await refreshSharedMenu(true);if(sharedMenuRevision>=0)return;}
+ if(sharedMenuRevision<0){feedback.textContent='공용 메뉴 순서를 불러오지 못했습니다. Supabase 설정을 확인해 주세요.';return;}
+ sharedMenuSaving=true;feedback.textContent='저장 중…';
+ try{
+  const {data,error}=await writeSharedMenu(order,sharedMenuRevision);
+  if(session!==sharedMenuSession)return;
+  if(error||!data)throw Error();
+  sharedMenuRevision=data.revision;sharedMenuOrder=data.menu_order;
+  drawProjects();
+  if(get('settings').open&&get('settingsKind').value==='menu')drawMenuSettings(get('settingsList'));
+  feedback.textContent='';
+ }catch{
+  if(session!==sharedMenuSession)return;
+  await refreshSharedMenu(true);
+  if(session===sharedMenuSession)feedback.textContent='메뉴 순서를 저장하지 못했습니다. 최신 순서를 확인하고 다시 시도해 주세요.';
+ }finally{if(session===sharedMenuSession)sharedMenuSaving=false;}
+}
+
+function readSharedMenu(){return client.from('work_board_sidebar_settings').select('menu_order,revision').eq('id',1).single();}
+function writeSharedMenu(order,revision){
+ return client.from('work_board_sidebar_settings').update({menu_order:order,revision:revision+1})
+  .eq('id',1).eq('revision',revision).select('menu_order,revision').maybeSingle();
 }
 function hasBoardAlert(page){
  if(page==='leave')return (boardAlerts.leavePendingTeams??[]).includes(teamId);
@@ -2775,10 +2802,6 @@ async function moveSetting(key,name,step){
  if(!(role==='admin'||role==='middle_manager')||saving||!Object.hasOwn(settingsKinds,key))return;
  const values=choices(key),index=values.indexOf(name),next=index+step;
  if(index<0||next<0||next>=values.length)return;
- if(key==='project'){
-  const first=projectMenuKey(values[index]),second=projectMenuKey(values[next]);
-  sidebarOrder=menuItems().map(item=>item.key===first?second:item.key===second?first:item.key);
- }
  [values[index],values[next]]=[values[next],values[index]];
  updateOptions();drawProjects();drawList();await save();
  if(get('settings').open&&get('settingsKind').value===key){
@@ -2789,31 +2812,25 @@ async function moveSetting(key,name,step){
   (control&&!control.disabled?control:get('settingsKind')).focus();
  }
 }
+
 async function moveMenu(key,step){
- if(role!=='admin'||saving)return;
- const items=menuItems(),index=items.findIndex(item=>item.key===key),next=index+step;
+ if(role!=='admin'||saving||sharedMenuSaving)return;
+ const items=publicMenuItems(),index=items.findIndex(item=>item.key===key),next=index+step;
  if(index<0||next<0||next>=items.length)return;
  [items[index],items[next]]=[items[next],items[index]];
- sidebarOrder=items.map(item=>item.key);
- catalog.project=items.filter(item=>item.page==='projects').map(item=>item.label);
- drawProjects();await save();
- if(get('settings').open&&get('settingsKind').value==='menu')drawSettings();
+ await saveSharedMenu(items.map(item=>item.key));
 }
 async function changeMenuDivider(key){
- if(role!=='admin'||saving)return;
- const items=menuItems();
+ if(role!=='admin'||saving||sharedMenuSaving)return;
+ const items=publicMenuItems();
  if(key&&!items.some(item=>item.key===key&&item.page==='divider'))return;
- sidebarOrder=items.filter(item=>item.key!==key).map(item=>item.key);
- if(!key){
-  const id='divider:'+(globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2));
-  const lastProject=items.findLastIndex(item=>item.page==='projects');
-  sidebarOrder.splice(lastProject<0?sidebarOrder.length:lastProject+1,0,id);
- }
- drawProjects();await save();
- if(get('settings').open&&get('settingsKind').value==='menu')drawSettings();
+ const order=items.filter(item=>item.key!==key).map(item=>item.key);
+ if(!key)order.unshift('divider:'+(globalThis.crypto?.randomUUID?.()??Date.now().toString(36)));
+ await saveSharedMenu(order);
 }
+
 function drawMenuSettings(list){
- const items=menuItems();
+ const items=publicMenuItems();
  list.replaceChildren(...items.map((item,index)=>{
   const row=el('li','','settings-row'),isDivider=item.page==='divider';
   const name=isDivider?el('span',item.label,'menu-divider-label'):projectFit(el('span',item.label,'settings-project-name'));
@@ -2949,8 +2966,6 @@ get('settingsEditor').onsubmit=e=>{
  }
  if(key==='project'&&action!=='add'){
   const destination=action==='rename'?next:'';
-  if(destination)sidebarOrder=sidebarOrder.map(key=>key===projectMenuKey(value)?projectMenuKey(destination):key);
-  else sidebarOrder=sidebarOrder.filter(key=>key!==projectMenuKey(value));
   projectNotices=moveProjectNote(projectNotices,value,destination);
   projectMemos=moveProjectNote(projectMemos,value,destination);
  }
