@@ -4681,42 +4681,51 @@ function compareVendors(a,b){
  const first=(a.trade??'').trim(),second=(b.trade??'').trim();
  return Number(!first)-Number(!second)||first.localeCompare(second,'ko')||a.name.localeCompare(b.name,'ko');
 }
-function vendorContactKey(entry){
- const clean=value=>(value??'').trim();
- return JSON.stringify([
-  clean(entry.trade),clean(entry.name),clean(entry.person),clean(entry.position),
-  clean(entry.phone).replace(/\D/g,''),clean(entry.email).toLowerCase()
- ]);
-}
-function uniqueVendorContacts(entries){
- const seen=new Set();
- return entries.filter(entry=>{
-  const key=vendorContactKey(entry);
-  if(seen.has(key))return false;
-  seen.add(key);
-  return true;
- });
+function vendorCellSpans(people,readValue){
+ const spans=Array(people.length).fill(0);
+ for(let start=0;start<people.length;){
+  const value=readValue(people[start]);
+  let end=start+1;
+  while(value&&end<people.length&&readValue(people[end])===value)end++;
+  spans[start]=end-start;
+  start=end;
+ }
+ return spans;
 }
 
 function renderVendors(){
- const results=uniqueVendorContacts(vendors.filter(entry=>matchesVendor(entry,get('vendorSearch').value)))
+ const results=vendors.filter(entry=>matchesVendor(entry,get('vendorSearch').value))
   .sort(compareVendors);
  get('vendorCount').textContent=results.length+'개 연락처';
  const trades=groupVendorRows(results,'trade');
  get('vendorRows').replaceChildren(...trades.flatMap(([trade,contacts])=>
-  groupVendorRows(contacts,'name').flatMap(([company,people],companyIndex)=>people.map((entry,index)=>{
+  groupVendorRows(contacts,'name').flatMap(([company,people],companyIndex)=>{
+   const spans=[
+    vendorCellSpans(people,entry=>(entry.person??'').trim()),
+    vendorCellSpans(people,entry=>(entry.position??'').trim()),
+    vendorCellSpans(people,entry=>entry.phone.replace(/\D/g,'')),
+    vendorCellSpans(people,entry=>(entry.email??'').trim().toLowerCase())
+   ];
+   return people.map((entry,index)=>{
   const row=leaveRow([trade||'—',company,entry.person||'—',entry.position||'—',formatVendorPhone(entry.phone),entry.email||'—','']);
   const edit=button('수정',()=>openVendor(entry));
   edit.setAttribute('aria-label',entry.name+' 수정');
   const remove=button('삭제',()=>void deleteVendor(entry),'btn danger');
   remove.setAttribute('aria-label',entry.name+' 삭제');
   const actions=el('div','','vendor-row-actions');actions.append(edit,remove);row.cells[6].classList.add('vendor-actions-cell');row.cells[6].append(actions);
+  for(let field=spans.length-1;field>=0;field--){
+   const span=spans[field][index],cell=field+2;
+   if(span>1)row.cells[cell].rowSpan=span;
+   else if(span===0)row.deleteCell(cell);
+  }
   if(index===0)row.cells[1].rowSpan=people.length;
   else row.deleteCell(1);
   if(companyIndex===0&&index===0)row.cells[0].rowSpan=contacts.length;
   else row.deleteCell(0);
   return row;
- }))));
+   });
+  })
+ ));
  if(!results.length){
   const row=leaveRow([vendors.length?'검색 결과가 없습니다.':'등록된 업체가 없습니다.']);
   row.cells[0].colSpan=7;get('vendorRows').append(row);
@@ -4791,9 +4800,6 @@ get('vendorForm').onsubmit=async event=>{
  const input=Object.fromEntries(vendorFields.map(field=>[field.toLowerCase(),get('vendor'+field).value.trim()]));
  const error=get('vendorError');
  if(!input.name||!validVendorPhone(input.phone)){error.textContent='업체명과 전화번호를 확인해 주세요.';return;}
- if(vendors.some(item=>item.id!==vendorEditing?.id&&vendorContactKey(item)===vendorContactKey(input))){
-  error.textContent='같은 업체 연락처가 이미 등록되어 있습니다.';return;
- }
  const submit=event.currentTarget.querySelector('button[type=submit]');
  vendorSaving=true;submit.disabled=true;get('vendorCancel').disabled=true;error.textContent='저장 중…';
  try{
