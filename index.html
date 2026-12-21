@@ -1573,7 +1573,7 @@ dialog::backdrop { background: #1a151875; }
 <h2 id="leaveHeading">연차·반차 등록</h2>
 <label for="leavePerson">담당자</label><select class="field" id="leavePerson" required></select>
 <div class="form-grid"><div><label for="leaveStart">시작일</label><input class="field" id="leaveStart" type="date" required></div><div><label for="leaveEnd">종료일</label><input class="field" id="leaveEnd" type="date" required></div></div>
-<div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option><option>휴가</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" aria-describedby="leaveCalendarNote" type="number" min="0.5" max="366" step="0.5" required></div></div>
+<div class="form-grid"><div><label for="leaveType">구분</label><select class="field" id="leaveType"><option>연차</option><option>오전반차</option><option>오후반차</option><option>휴가</option><option>휴직</option></select></div><div><label for="leaveDays">사용 일수</label><input class="field" id="leaveDays" aria-describedby="leaveCalendarNote" type="number" min="0.5" max="366" step="0.5" required></div></div>
 <label for="leaveStatus">휴가원</label><select class="field" id="leaveStatus"><option>예정</option><option>제출완료</option><option>취소</option></select>
 <p class="muted" id="leaveCalendarNote">토·일요일과 공휴일을 제외합니다. 대체·임시공휴일 데이터는 2025~2027년에 적용됩니다.</p>
 <p class="feedback" id="leaveError" role="status"></p>
@@ -3252,14 +3252,15 @@ function leaveOnDate(entries,today){
  }
  return byPerson;
 }
+const nonAnnualLeaveTypes=['휴가','휴직'];
 function leaveWorkStatusCell(types){
  const cell=el('td');
  const labels=types?.has('연차')?['연차']:['오전반차','오후반차'].filter(type=>types?.has(type));
- if(types?.has('휴가'))labels.push('휴가');
+ for(const type of nonAnnualLeaveTypes)if(types?.has(type))labels.push(type);
  for(const label of labels.length?labels:['근무중']){
   const badge=el('span',label,'leave-work-status');
   badge.dataset.working=String(label==='근무중');
-  badge.dataset.vacation=String(label==='휴가');
+  badge.dataset.vacation=String(nonAnnualLeaveTypes.includes(label));
   cell.append(badge);
  }
  return cell;
@@ -3268,7 +3269,7 @@ function leaveStatusLabel(status){return !status||status==='미제출'?'예정':
 function isUpcomingPlannedLeave(record,today,through){
  return leaveStatusLabel(record.status)==='예정'&&record.start>=today&&record.start<=through;
 }
-function countsAgainstAnnualLeave(record){return record.type!=='휴가'&&record.status==='제출완료';}
+function countsAgainstAnnualLeave(record){return !nonAnnualLeaveTypes.includes(record.type)&&record.status==='제출완료';}
 function isHalfDayLeave(type){return type==='오전반차'||type==='오후반차';}
 function renderLeave(){
  const year=leaveYear();
@@ -3420,7 +3421,7 @@ get('leaveForm').onsubmit=e=>{
  if((role!=='admin'&&person!==leavePerson)||(!leavePeople().some(row=>row.person===person)&&!leaveData.entries.some(row=>row.id===leaveEditId&&row.person===person))||!start||end<start||
     Number(start.slice(0,4))!==leaveYear()||Number(end.slice(0,4))!==leaveYear()||
     !Number.isFinite(days)||days<=0||(!isHalfDayLeave(type)&&(!Number.isInteger(days)||days<1||days>(Date.parse(end)-Date.parse(start))/86400000+1))){
-  get('leaveError').textContent='선택한 연도 안에서 날짜와 사용 일수를 확인해 주세요. 연차와 휴가 일수는 날짜 범위 이내의 정수로 입력하세요.';return;
+  get('leaveError').textContent='선택한 연도 안에서 날짜와 사용 일수를 확인해 주세요. 연차·휴가·휴직 일수는 날짜 범위 이내의 정수로 입력하세요.';return;
  }
  const entry={id:leaveEditId??(globalThis.crypto?.randomUUID?.()??String(Date.now())),person,start,end,type,days,status};
  const index=leaveData.entries.findIndex(row=>row.id===leaveEditId);
