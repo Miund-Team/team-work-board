@@ -4017,7 +4017,6 @@ document.addEventListener('visibilitychange',scheduleScreenChatNotice);
 
 
 const teamChatPageSize=60;
-const teamChatTime=new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Seoul'});
 let teamChatUnread=false,teamChatMessages=[],teamChatHasOlder=false,teamChatLoadedOlder=false,teamChatBusy=false;
 let teamChatTimer=null,teamChatRequest=0,teamChatGeneration=-1;
 
@@ -4131,7 +4130,7 @@ function renderTeamChat(scrollToEnd=false){
  const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<50;
  const items=teamChatMessages.map(message=>{
   const item=el('article','','team-chat-message'),meta=el('div','','team-chat-meta');
-  meta.append(el('strong','익명'),el('time',teamChatTime.format(new Date(message.time))));
+  meta.append(el('strong','익명'));
   item.append(meta,el('p',message.text));
   return item;
  });
