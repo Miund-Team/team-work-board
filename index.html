@@ -518,6 +518,8 @@ button,input,select,textarea{font-family:inherit}
 [data-custom-theme] .studio-ratio,[data-custom-theme] .text-button,[data-custom-theme] a,[data-custom-theme] .top .account,[data-custom-theme] .board-new,[data-custom-theme] .studio-deadline-urgent,[data-custom-theme] .studio-deadline-tag{color:var(--custom-accent-ink)}
 [data-custom-theme] .sidebar .project-row.has-project-activity::before{background:var(--custom-sidebar-accent)}
 [data-custom-theme] :is(button,input,select,textarea,.work-content):focus-visible{outline-color:var(--custom-accent-ink)}
+.login-app-intro{margin:10px 0 14px;color:var(--muted,#53635a);font-size:14px;line-height:1.6}
+.login-app-intro p+p{margin-top:6px}
 </style>
 <style id="themeOrange">/* Monochrome test theme with a warm orange accent. */
 :root {
@@ -1203,6 +1205,10 @@ dialog::backdrop { background: #1a151875; }
 </div>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">미우앤디자인 설계실 업무보드</h1>
+<div class="login-app-intro">
+<p>미우앤디자인 설계실 업무보드는 팀의 프로젝트, 업무, 연차 일정을 관리하는 사내 서비스입니다.</p>
+<p>Google 캘린더 연결은 선택 사항이며, 연결하면 사용자가 볼 수 있는 캘린더 목록과 일정을 업무보드에 읽기 전용으로 표시합니다.</p>
+</div>
 <form id="loginForm"><label for="email">팀원 이메일</label><input class="field" type="email" id="email" autocomplete="username" required>
 <label for="password">비밀번호</label><input class="field" type="password" id="password" autocomplete="current-password" required>
 <div class="actions"><button class="btn primary" id="loginButton">로그인</button></div></form>
