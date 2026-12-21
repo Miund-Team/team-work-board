@@ -1243,7 +1243,7 @@ dialog::backdrop { background: #1a151875; }
 <div id="studioProjects"></div>
 </main>
 <main id="teamChatView" aria-labelledby="teamChatHeading" hidden>
-<header class="top"><div><p class="studio-team-name">1·2팀 공용</p><h1 id="teamChatHeading">익명 채팅방</h1></div></header>
+<header class="top"><h1 id="teamChatHeading">익명 채팅방</h1><button class="btn danger" id="teamChatReset" type="button" hidden>채팅방 초기화</button></header>
 <section class="utility-card team-chat-card" aria-label="팀 대화">
 <button class="btn team-chat-older" id="teamChatOlder" type="button" hidden>이전 메시지 보기</button>
 <div id="teamChatLog" class="team-chat-log" role="log" aria-label="익명 채팅 메시지" tabindex="0"></div>
@@ -3977,12 +3977,13 @@ document.addEventListener('visibilitychange',scheduleScreenChatNotice);
 const teamChatPageSize=60;
 const teamChatTime=new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Seoul'});
 let teamChatUnread=false,teamChatMessages=[],teamChatHasOlder=false,teamChatLoadedOlder=false,teamChatBusy=false;
-let teamChatTimer=null,teamChatRequest=0;
+let teamChatTimer=null,teamChatRequest=0,teamChatGeneration=-1;
 
 function resetTeamChatSession(){
  teamChatRequest++;clearTimeout(teamChatTimer);teamChatTimer=null;
  teamChatUnread=false;teamChatMessages=[];teamChatHasOlder=false;teamChatLoadedOlder=false;
- teamChatBusy=false;
+ teamChatBusy=false;teamChatGeneration=-1;
+ get('teamChatReset').hidden=true;
  get('teamChatLog').replaceChildren();get('teamChatMessage').value='';get('teamChatFeedback').textContent='';
 }
 function syncTeamChatUnread(unread){
@@ -4008,6 +4009,7 @@ async function refreshTeamChat(){
   const {data,error}=await client.rpc('read_anonymous_chat',{message_limit:open?teamChatPageSize:0});
   if(!current())return;
   if(error||!data)throw error??new Error('Chat unavailable');
+  if(!applyTeamChatGeneration(data.generation))return;
   syncTeamChatUnread(data.unread);
   if(!open||activePage!=='teamChat')return;
   const log=get('teamChatLog'),firstLoad=!teamChatMessages.length;
@@ -4036,6 +4038,7 @@ get('teamChatOlder').onclick=async()=>{
   const {data,error}=await client.rpc('read_anonymous_chat',{message_limit:teamChatPageSize,before_id:boundary});
   if(user?.id!==userId||activePage!=='teamChat')return;
   if(error||!data)throw error??new Error('Chat unavailable');
+  if(data.generation!==teamChatGeneration){void refreshTeamChat();return;}
   const log=get('teamChatLog'),height=log.scrollHeight,offset=log.scrollTop;
   const displayed=new Set(teamChatMessages.map(message=>message.id));
   teamChatMessages=[...data.messages.filter(message=>!displayed.has(message.id)),...teamChatMessages];
@@ -4047,8 +4050,40 @@ get('teamChatOlder').onclick=async()=>{
  }finally{button.disabled=false;}
 };
 
+
+function applyTeamChatGeneration(generation){
+ if(!Number.isSafeInteger(generation)||generation<teamChatGeneration)return false;
+ if(generation!==teamChatGeneration){
+  teamChatGeneration=generation;
+  teamChatMessages=[];teamChatHasOlder=false;teamChatLoadedOlder=false;
+ }
+ return true;
+}
+get('teamChatReset').onclick=async()=>{
+ if(!user||role!=='admin'||teamChatBusy)return;
+ if(!window.confirm('익명 채팅방의 모든 메시지를 삭제할까요? 삭제한 대화는 복구할 수 없습니다.'))return;
+ const accountId=user.id,button=get('teamChatReset');
+ teamChatBusy=true;button.disabled=true;
+ try{
+  const {data,error}=await client.rpc('reset_anonymous_chat');
+  if(user?.id!==accountId)return;
+  if(error)throw error;
+  teamChatRequest++;
+  applyTeamChatGeneration(data);
+  syncTeamChatUnread(false);
+  renderTeamChat(true);
+  await refreshTeamChat();
+ }catch(error){
+  if(user?.id===accountId)get('teamChatFeedback').textContent='채팅방을 초기화하지 못했습니다.';
+ }finally{
+  if(user?.id===accountId)teamChatBusy=false;
+  button.disabled=false;
+ }
+};
+
 function renderTeamChat(scrollToEnd=false){
  if(!teamId||!user)return;
+ get('teamChatReset').hidden=role!=='admin';
  get('teamChatOlder').hidden=!teamChatHasOlder;
  const log=get('teamChatLog');
  const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<50;
