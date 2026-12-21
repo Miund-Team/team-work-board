@@ -1476,6 +1476,14 @@ dialog::backdrop { background: #1a151875; }
 </main>
 
 </div>
+<dialog id="quickProjectDialog" aria-labelledby="quickProjectHeading">
+<form id="quickProjectForm">
+<h2 id="quickProjectHeading">프로젝트 등록</h2>
+<label for="quickProjectName">프로젝트명</label><input class="field" id="quickProjectName" required maxlength="70">
+<p class="feedback" id="quickProjectError" role="status"></p>
+<div class="actions"><button class="btn" id="quickProjectCancel" type="button">취소</button><button class="btn primary" id="quickProjectSave" type="submit">등록</button></div>
+</form>
+</dialog>
 <dialog id="studioProgressDialog" aria-labelledby="studioProgressTitle"><form id="studioProgressForm">
 <h2 id="studioProgressTitle">프로젝트 진행률 설정</h2>
 <p class="muted" id="studioProgressProject"></p>
@@ -1837,7 +1845,7 @@ function clearSession(){
  get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  resetPersonalCalendar();get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -2623,7 +2631,7 @@ function renderStudioGroups(groups,all){
 function renderStudio(){
  get('studioHeading').textContent='팀 프로젝트 현황';
  get('studioTeamName').textContent=teamName;
- get('studioAddProject').hidden=!(role==='admin'||role==='middle_manager');
+ get('studioAddProject').hidden=!role;
  get('studioRefreshAll').hidden=true;
  renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks,projectNotices}],false);
 }
@@ -3086,10 +3094,38 @@ function openProjectSettings(){
  closeSettingsEditor();drawSettings();get('settings').showModal();
 }
 get('settingsOpen').onclick=openProjectSettings;
+let registeringProject=false;
 get('studioAddProject').onclick=()=>{
- if(!(role==='admin'||role==='middle_manager')||saving)return;
- openProjectSettings();
- openSettingsEditor('add');
+ if(!user||!role||saving||registeringProject)return;
+ get('quickProjectForm').reset();
+ get('quickProjectError').textContent='';
+ get('quickProjectDialog').showModal();
+};
+get('quickProjectCancel').onclick=()=>get('quickProjectDialog').close();
+get('quickProjectDialog').addEventListener('cancel',event=>{if(registeringProject)event.preventDefault();});
+get('quickProjectForm').onsubmit=async event=>{
+ event.preventDefault();
+ if(!user||!role||saving||registeringProject)return;
+ const name=get('quickProjectName').value.trim(),accountId=user.id,feedback=get('quickProjectError');
+ if(!name){feedback.textContent='프로젝트명을 입력해 주세요.';return;}
+ registeringProject=true;
+ const submit=get('quickProjectSave'),cancel=get('quickProjectCancel');
+ submit.disabled=true;cancel.disabled=true;feedback.textContent='등록 중…';
+ try{
+  const {error}=await client.rpc('register_work_board_project',{project_name:name});
+  if(user?.id!==accountId)return;
+  if(error){
+   feedback.textContent=error.code==='23505'?'이미 같은 이름의 프로젝트가 있습니다.':'프로젝트를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+   return;
+  }
+  get('quickProjectDialog').close();
+  try{await refresh(true);}catch{}
+  if(user?.id===accountId&&activePage==='studio')get('studioFeedback').textContent='프로젝트를 등록했습니다.';
+ }catch{
+  if(user?.id===accountId)feedback.textContent='등록 결과를 확인하지 못했습니다. 프로젝트 목록을 확인해 주세요.';
+ }finally{
+  registeringProject=false;submit.disabled=false;cancel.disabled=false;
+ }
 };
 get('settingsClose').onclick=()=>get('settings').close();
 settingsKind.onchange=()=>{closeSettingsEditor();drawSettings();};
