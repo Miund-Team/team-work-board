@@ -1535,6 +1535,7 @@ dialog::backdrop { background: #1a151875; }
  body:not(.chat-window) dialog{max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);overflow:auto}
 }
 @media(max-width:760px){
+ :root:not([data-custom-theme]) .app #boardView{background-color:#eeeff2}
  :root:not([data-custom-theme]) .app #boardView #board > :is(.table-wrap,.detail),
  :root:not([data-custom-theme]) .app #boardView #board table.tasks,
  :root:not([data-custom-theme]) .app #boardView #board table.tasks tbody > tr{
