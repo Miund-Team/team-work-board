@@ -1595,14 +1595,20 @@ dialog::backdrop { background: #1a151875; }
 .viewer-project-group{display:grid;gap:10px}
 .viewer-project-group>h2{font-size:18px;margin:0}
 .viewer-project-list{display:grid;gap:6px}
-.viewer-project-link{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.65fr) max-content auto;align-items:center;gap:14px;min-height:48px;padding:11px 14px;text-align:left;border-color:var(--line,#dce5dd);color:var(--ink,#23362f);background:var(--panel,#fff)}
-@media(max-width:520px){.viewer-project-link{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) max-content auto;gap:8px;padding-inline:10px}}
+.viewer-project-link,.viewer-project-columns{--viewer-column-gap:14px;display:grid;grid-template-columns:minmax(0,.625fr) minmax(0,1.875fr) 3.5rem 12px;align-items:stretch;gap:var(--viewer-column-gap);padding-inline:14px}
+.viewer-project-link{position:relative;min-height:48px;padding-block:11px;text-align:left;border-color:var(--line,#dce5dd);color:var(--ink,#23362f);background:var(--panel,#fff)}
+.viewer-project-columns{padding-block:10px;border:1px solid transparent;color:var(--ink,#23362f);font-size:.94rem;font-weight:700;text-align:center}
+.viewer-project-columns>span:last-child,.viewer-project-percent{grid-column:3/5;text-align:center}
+.viewer-project-link>:nth-child(2),.viewer-project-link>:nth-child(3),.viewer-project-columns>:nth-child(2),.viewer-project-columns>:nth-child(3){position:relative;align-content:center}
+.viewer-project-link>:nth-child(2)::before,.viewer-project-link>:nth-child(3)::before{content:'';position:absolute;inset-block:0;inset-inline-start:calc(var(--viewer-column-gap) / -2);border-inline-start:1px solid var(--line,#dce5dd);pointer-events:none}
+.viewer-project-link>:first-child,.viewer-project-link>:last-child{align-content:center}
+@media(max-width:520px){.viewer-project-link,.viewer-project-columns{--viewer-column-gap:8px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) 2.8rem 10px;padding-inline:10px}}
 .viewer-project-link strong{min-width:0;overflow-wrap:anywhere}
 .viewer-project-name{display:grid;gap:4px;min-width:0}
 .viewer-project-notice{font-size:.82rem;color:var(--muted,#536a5e);white-space:pre-wrap;overflow-wrap:anywhere}
 .viewer-project-owners{font-size:.78rem;color:var(--muted,#536a5e);overflow-wrap:anywhere}
 .viewer-project-percent{font-variant-numeric:tabular-nums;font-weight:700}
-.viewer-project-arrow{color:var(--accent,#365d4e);font-size:18px}
+.viewer-project-arrow{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);color:var(--accent,#365d4e);font-size:18px}
 .viewer-project-report{display:grid;gap:12px}
 .viewer-report-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .viewer-report-tasks{padding:14px;background:var(--panel,#fff);border:1px solid var(--line,#dce5dd);border-radius:12px}
@@ -3084,7 +3090,7 @@ function studioUpcomingDeadlines(tasks,today,states){
   .sort((a,b)=>a.days-b.days)
   .map(({task,days})=>({task,urgent:days<=1}));
 }
-function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice,states,unreadMessages){
+function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice,states,unreadMessages,ownerOrder){
  const card=el('article','','studio-progress');
  const total=projectTasks.length;
  const counts=new Map();
@@ -3118,7 +3124,7 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  card.append(heading,track);
  const metricGrid=el('div','','studio-metrics');
  const metrics=studioSummaryStates.map(status=>[status,counts.get(status)??0]);
- if(!isBoardViewer())metrics.push(['읽지 않은 메시지',unreadMessages??'—']);
+ if(activePage!=='studioAll')metrics.push(['읽지 않은 메시지',unreadMessages??'—']);
  metricGrid.replaceChildren(...metrics.map(([label,count])=>{
   const item=el('div',label,label==='읽지 않은 메시지'?'studio-metric studio-unread-metric':'studio-metric');
   if(label==='읽지 않은 메시지'&&unreadMessages==null)item.title='소속 팀의 업무 채팅만 집계합니다.';
@@ -3126,9 +3132,12 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  }));
  card.append(metricGrid);
  const noticePanel=el('section','','studio-project-notice');
- noticePanel.append(el('h3','공지사항'),el('p',notice?.trim()||'등록된 공지사항이 없습니다.',notice?.trim()?'':'muted'));
+ const noticeLabel=activePage==='studioAll'?'일정':'공지사항';
+ noticePanel.append(el('h3',noticeLabel),el('p',notice?.trim()||(activePage==='studioAll'?'등록된 일정이 없습니다.':'등록된 공지사항이 없습니다.'),notice?.trim()?'':'muted'));
  card.append(noticePanel);
- const summaries=[...owners].map(([owner,work])=>{
+ const ownerNames=ownerOrder?viewerOrderedOwners(owners.keys(),ownerOrder):[...owners.keys()];
+ const summaries=ownerNames.map(owner=>{
+  const work=owners.get(owner);
   const card=el('article','','studio-owner');
   const openWork=work.filter(task=>isStudioOpen(task,states));
   card.append(canOpen?button(owner,()=>openStudioProject(name,owner),'text-button'):el('strong',owner));
@@ -3159,13 +3168,18 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  return card;
 }
 let viewerProjectSelection=null;
+function viewerOrderedOwners(owners,order=[]){
+ const ranks=new Map(order.map((name,index)=>[name.trim(),index]));
+ return [...owners].sort((a,b)=>(ranks.get(a?.trim())??Infinity)-(ranks.get(b?.trim())??Infinity));
+}
 function renderViewerProjects(groups,focus=false){
  const root=get('studioProjects');
  const group=groups.find(item=>item.teamId===viewerProjectSelection?.teamId);
  const name=viewerProjectSelection?.name;
+ get('studioHeading').textContent='전체 프로젝트 현황';
  get('studioTeamName').textContent='';
  if(group?.projects.includes(name)){
-  get('studioTeamName').textContent=group.teamName;
+  get('studioHeading').textContent='프로젝트 사항';
   const tasks=group.tasks.filter(task=>task.project===name);
   const percent=studioProgressValues.get(progressKey(group.teamId,name));
   const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
@@ -3176,14 +3190,15 @@ function renderViewerProjects(groups,focus=false){
    viewerProjectSelection=null;
    renderViewerProjects(groups);
    [...root.querySelectorAll('.viewer-project-link')].find(item=>item.dataset.projectKey===progressKey(previous.teamId,previous.name))?.focus();
-  },'btn');
+  },'btn primary');
   toolbar.append(back);
-  const card=studioProjectCard(name,tasks,date,false,percent,group.projectNotices?.[name],group.statuses);
+  const card=studioProjectCard(name,tasks,date,false,percent,group.projectNotices?.[name],group.statuses,undefined,group.ownerOrder);
   const heading=card.querySelector('h2');
   heading.tabIndex=-1;
   const taskPanel=el('section','','viewer-report-tasks');
-  taskPanel.append(el('h3','전체 업무 · '+tasks.length+'건'));
-  if(tasks.length){
+  const openTasks=tasks.filter(task=>isStudioOpen(task,group.statuses));
+  taskPanel.append(el('h3','미완료 업무 · '+openTasks.length+'건'));
+  if(openTasks.length){
    const wrap=el('div','','table-wrap');
    wrap.tabIndex=0;
    wrap.setAttribute('aria-label','프로젝트 업무 목록');
@@ -3195,7 +3210,7 @@ function renderViewerProjects(groups,focus=false){
     head.append(cell);
    }
    const body=table.createTBody();
-   for(const task of tasks){
+   for(const task of openTasks){
     const row=body.insertRow();
     for(const value of [task.description||'—',task.owner||'—',task.due||'—',task.status||'—']){
      row.insertCell().textContent=value;
@@ -3203,7 +3218,7 @@ function renderViewerProjects(groups,focus=false){
    }
    wrap.append(table);
    taskPanel.append(wrap);
-  }else taskPanel.append(el('p','등록된 업무가 없습니다.','muted'));
+  }else taskPanel.append(el('p','미완료 업무가 없습니다.','muted'));
   report.append(toolbar,card,taskPanel);
   root.replaceChildren(report);
   if(focus)heading.focus();
@@ -3211,10 +3226,11 @@ function renderViewerProjects(groups,focus=false){
  }
  viewerProjectSelection=null;
  const list=el('div','','viewer-projects');
+ const rows=el('div','','viewer-project-list');
+ const columns=el('div','','viewer-project-columns');
+ columns.append(el('span','프로젝트 / 담당자'),el('span','일정'),el('span','진행률'));
+ rows.append(columns);
  for(const team of groups){
-  const section=el('section','','viewer-project-group');
-  section.append(el('h2',team.teamName));
-  const rows=el('div','','viewer-project-list');
   for(const projectName of team.projects){
    const projectTasks=team.tasks.filter(task=>task.project===projectName);
    const completed=projectTasks.filter(task=>!isStudioOpen(task,team.statuses)).length;
@@ -3229,17 +3245,14 @@ function renderViewerProjects(groups,focus=false){
    arrow.setAttribute('aria-hidden','true');
    const title=el('span','','viewer-project-name');
    title.append(el('strong',projectName));
-   const owners=[...new Set(projectTasks.map(task=>task.owner?.trim()).filter(Boolean))];
+   const owners=viewerOrderedOwners(new Set(projectTasks.map(task=>task.owner?.trim()).filter(Boolean)),team.ownerOrder);
    if(owners.length)title.append(el('span','담당자 · '+owners.join(', '),'viewer-project-owners'));
    const notice=el('span',team.projectNotices?.[projectName]?.trim()||'','viewer-project-notice');
    open.append(title,notice,el('span',percent+'%','viewer-project-percent'),arrow);
    rows.append(open);
   }
-  if(!team.projects.length)rows.append(el('p','등록된 프로젝트가 없습니다.','muted'));
-  section.append(rows);
-  list.append(section);
  }
- if(!groups.length)list.append(el('p','등록된 프로젝트가 없습니다.','muted'));
+ list.append(groups.some(team=>team.projects.length)?rows:el('p','등록된 프로젝트가 없습니다.','muted'));
  root.replaceChildren(list);
 }
 function renderStudioGroups(groups,all){
@@ -3274,15 +3287,19 @@ async function renderAllTeams(){
  feedback.textContent='프로젝트 현황 불러오는 중…';
  try{
   const viewer=isBoardViewer();
-  const [overview,progress]=viewer?[await readViewer('overview'),null]:
+  const [overview,progress,leaveOrder]=viewer?await Promise.all([readViewer('overview'),null,client.rpc('read_work_board_viewer_owner_order')]):
    await Promise.all([client.rpc('read_team_project_overview'),client.rpc('read_project_progress')]);
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
   const data=viewer?overview.data?.groups:overview.data;
   if(overview.error||!Array.isArray(data))throw overview.error??new Error('Invalid overview');
   const progressData=viewer?overview.data?.progress:progress?.error?null:progress?.data;
   if(Array.isArray(progressData))applyStudioProgress(progressData);
-  const ordered=[...data].sort((a,b)=>viewer?Number(a.teamId)-Number(b.teamId):Number(b.teamId===teamId)-Number(a.teamId===teamId));
-  if(viewer)renderViewerProjects(ordered);else renderStudioGroups(ordered,true);
+  const year=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Seoul'}).format(new Date()));
+  const ownerOrder=viewer
+   ?leaveOrder?.data??[]
+   :activeLeavePeople(leaveData.allowances,year).map(row=>row.person);
+  const ordered=[...data].sort((a,b)=>Number(a.teamId)-Number(b.teamId)).map(group=>({...group,ownerOrder}));
+  renderViewerProjects(ordered);
   feedback.textContent='';
  }catch(error){
   if(request===overviewRequest&&canReadAllTeams()&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
@@ -3882,7 +3899,8 @@ const currentLeaveYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZ
 let leaveData={allowances:[],entries:[]};
 let leaveEditId=null;
 const leaveYear=()=>Number(get('leaveYear').value);
-const leavePeople=()=>leaveData.allowances.filter(row=>row.year===leaveYear()&&!row.archived);
+function activeLeavePeople(allowances,year){return allowances.filter(row=>row.year===year&&!row.archived);}
+const leavePeople=()=>activeLeavePeople(leaveData.allowances,leaveYear());
 function saveLeave(){
  void save();
 }
