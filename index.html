@@ -1594,17 +1594,22 @@ dialog::backdrop { background: #1a151875; }
 .viewer-projects{display:grid;gap:18px}
 .viewer-project-group{display:grid;gap:10px}
 .viewer-project-group>h2{font-size:18px;margin:0}
-.viewer-project-list{display:grid;gap:6px}
-.viewer-project-link,.viewer-project-columns{--viewer-column-gap:14px;display:grid;grid-template-columns:minmax(0,.625fr) minmax(0,1.875fr) 3.5rem 12px;align-items:stretch;gap:var(--viewer-column-gap);padding-inline:14px}
-.viewer-project-link{position:relative;min-height:48px;padding-block:11px;text-align:left;border-color:var(--line,#dce5dd);color:var(--ink,#23362f);background:var(--panel,#fff)}
+.viewer-projects{overflow-x:auto}
+.viewer-project-list{display:grid;gap:6px;min-width:620px}
+.viewer-project-link,.viewer-project-columns{--viewer-column-gap:14px;display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,2.02fr) minmax(100px,.28fr) 4.75rem;align-items:stretch;gap:var(--viewer-column-gap);padding-inline:14px}
+.viewer-project-link{position:relative;min-height:48px;padding-block:11px;text-align:left;border:1px solid var(--line,#dce5dd);border-radius:10px;color:var(--ink,#23362f);background:var(--panel,#fff);cursor:pointer}
+.viewer-project-link:hover{border-color:var(--accent,#365d4e)}
 .viewer-project-columns{padding-block:10px;border:1px solid transparent;color:var(--ink,#23362f);font-size:.94rem;font-weight:700;text-align:center}
-.viewer-project-columns>span:last-child,.viewer-project-percent{grid-column:3/5;text-align:center}
-.viewer-project-link>:nth-child(2),.viewer-project-link>:nth-child(3),.viewer-project-columns>:nth-child(2),.viewer-project-columns>:nth-child(3){position:relative;align-content:center}
-.viewer-project-link>:nth-child(2)::before,.viewer-project-link>:nth-child(3)::before{content:'';position:absolute;inset-block:0;inset-inline-start:calc(var(--viewer-column-gap) / -2);border-inline-start:1px solid var(--line,#dce5dd);pointer-events:none}
-.viewer-project-link>:first-child,.viewer-project-link>:last-child{align-content:center}
-.viewer-project-link>:first-child{padding-inline-end:6px}
+.viewer-project-percent{text-align:center}
+.viewer-project-link>:not(:first-child){position:relative;align-content:center}
+.viewer-project-link>:not(:first-child):not(.viewer-project-arrow)::before{content:'';position:absolute;inset-block:0;inset-inline-start:calc(var(--viewer-column-gap) / -2);border-inline-start:1px solid var(--line,#dce5dd);pointer-events:none}
 .viewer-project-link>.viewer-project-notice{padding-inline-start:6px}
-@media(max-width:520px){.viewer-project-link,.viewer-project-columns{--viewer-column-gap:8px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) 2.8rem 10px;padding-inline:10px}}
+.viewer-project-link>.viewer-project-arrow{position:absolute}
+.viewer-project-open{display:grid;align-content:center;gap:4px;text-align:left;border:0;background:none;padding:0 6px 0 0;color:inherit;min-width:0}
+.viewer-client-cell{display:grid;gap:4px;min-width:0;padding-inline-start:6px}
+.viewer-client-value,.viewer-client-input{display:block;width:100%;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;font-size:.82rem;overflow-wrap:anywhere}
+.viewer-client-input:focus{outline:0;box-shadow:0 1px 0 var(--accent,#365d4e)}
+.viewer-client-feedback{font-size:.72rem;overflow-wrap:anywhere}
 .viewer-project-link strong{min-width:0;overflow-wrap:anywhere}
 .viewer-project-name{display:grid;gap:4px;min-width:0}
 .viewer-project-notice{font-size:.82rem;color:var(--muted,#536a5e);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -3195,7 +3200,7 @@ function renderViewerProjects(groups,focus=false){
    const previous=viewerProjectSelection;
    viewerProjectSelection=null;
    renderViewerProjects(groups);
-   [...root.querySelectorAll('.viewer-project-link')].find(item=>item.dataset.projectKey===progressKey(previous.teamId,previous.name))?.focus();
+   [...root.querySelectorAll('.viewer-project-open')].find(item=>item.dataset.projectKey===progressKey(previous.teamId,previous.name))?.focus();
   },'btn primary');
   toolbar.append(back);
   const card=studioProjectCard(name,tasks,date,false,percent,group.projectNotices?.[name],group.statuses,undefined,group.ownerOrder);
@@ -3234,17 +3239,20 @@ function renderViewerProjects(groups,focus=false){
  const list=el('div','','viewer-projects');
  const rows=el('div','','viewer-project-list');
  const columns=el('div','','viewer-project-columns');
- columns.append(el('span','프로젝트 / 담당자'),el('span','전체 일정'),el('span','진행률'));
+ columns.append(el('span','프로젝트 / 담당자'),el('span','전체 일정'),el('span','발주처'),el('span','진행률'));
  rows.append(columns);
  for(const team of groups){
   for(const projectName of team.projects){
    const projectTasks=team.tasks.filter(task=>task.project===projectName);
    const key=progressKey(team.teamId,projectName);
    const percent=studioProgressValues.get(key);
-   const open=button('',()=>{
+   const openReport=()=>{
     viewerProjectSelection={teamId:team.teamId,name:projectName};
     renderViewerProjects(groups,true);
-   },'btn viewer-project-link');
+   };
+   const row=el('div','','viewer-project-link');
+   const open=button('',openReport,'viewer-project-open');
+   row.onclick=event=>{if(!event.target.closest('button,.viewer-client-cell'))openReport();};
    open.dataset.projectKey=key;
    const arrow=el('span','›','viewer-project-arrow');
    arrow.setAttribute('aria-hidden','true');
@@ -3255,8 +3263,68 @@ function renderViewerProjects(groups,focus=false){
    const notice=el('span',team.projectNotices?.[projectName]?.trim()||'','viewer-project-notice');
    const progress=el('span',percent==null?'확인필요':percent+'%','viewer-project-percent');
    if(percent==null)progress.style.fontSize='.75rem';
-   open.append(title,notice,progress,arrow);
-   rows.append(open);
+   const clientCell=el('div','','viewer-client-cell');
+   const clientFeedback=el('span','','viewer-client-feedback');
+   clientFeedback.setAttribute('role','status');
+   clientFeedback.hidden=true;
+   let clientName=team.projectClients?.[projectName]??'';
+   const clientText=button(clientName||'—',startClientEdit,'viewer-client-value');
+   clientText.setAttribute('aria-label',projectName+' 발주처 수정');
+   clientText.disabled=team.clientEditingUnavailable;
+   function showClientText(focus=false){
+    clientText.textContent=clientName||'—';
+    clientCell.replaceChildren(clientText,clientFeedback);
+    if(focus)clientText.focus();
+   }
+   function startClientEdit(){
+    const field=el('input','','viewer-client-input');
+    field.value=clientName;
+    field.maxLength=120;
+    field.setAttribute('aria-label',projectName+' 발주처');
+    field.title='Enter 또는 다른 곳 클릭으로 저장, Esc로 취소';
+    clientFeedback.hidden=true;
+    clientCell.replaceChildren(field,clientFeedback);
+    async function commit(focus){
+     if(field.readOnly||field.parentElement!==clientCell)return;
+     const value=field.value.trim(),accountId=user?.id;
+     if(value===clientName){showClientText(focus);return;}
+     field.readOnly=true;
+     try{
+      const {data,error}=await client.rpc('set_work_board_project_client',{project_team:team.teamId,project_name:projectName,client_name:value});
+      if(user?.id!==accountId)return;
+      if(error)throw error;
+      team.projectClients=Object.assign(Object.create(null),team.projectClients??{});
+      team.projectClients[projectName]=data;
+      clientName=data;
+      clientFeedback.hidden=true;
+      showClientText(focus);
+     }catch{
+      field.readOnly=false;
+      clientFeedback.textContent='저장하지 못했습니다. 다시 시도해 주세요.';
+      clientFeedback.hidden=false;
+      if(focus)field.focus();
+     }
+    }
+    field.onkeydown=event=>{
+     if(event.isComposing||field.readOnly)return;
+     if(event.key==='Escape'){
+      event.preventDefault();
+      field.onblur=null;
+      clientFeedback.hidden=true;
+      showClientText(true);
+     }else if(event.key==='Enter'){
+      event.preventDefault();
+      void commit(true);
+     }
+    };
+    field.onblur=()=>void commit(false);
+    field.focus();
+    field.select();
+   }
+   showClientText();
+   open.append(title);
+   row.append(open,notice,clientCell,progress,arrow);
+   rows.append(row);
   }
  }
  list.append(groups.some(team=>team.projects.length)?rows:el('p','등록된 프로젝트가 없습니다.','muted'));
@@ -3294,8 +3362,12 @@ async function renderAllTeams(){
  feedback.textContent='프로젝트 현황 불러오는 중…';
  try{
   const viewer=isBoardViewer();
-  const [overview,progress,leaveOrder]=viewer?await Promise.all([readViewer('overview'),null,client.rpc('read_work_board_viewer_owner_order')]):
-   await Promise.all([client.rpc('read_team_project_overview'),client.rpc('read_project_progress')]);
+  const [overview,progress,clients,leaveOrder]=await Promise.all([
+   viewer?readViewer('overview'):client.rpc('read_team_project_overview'),
+   viewer?null:client.rpc('read_project_progress'),
+   client.rpc('read_work_board_project_clients'),
+   viewer?client.rpc('read_work_board_viewer_owner_order'):null
+  ]);
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
   const data=viewer?overview.data?.groups:overview.data;
   if(overview.error||!Array.isArray(data))throw overview.error??new Error('Invalid overview');
@@ -3305,9 +3377,13 @@ async function renderAllTeams(){
   const ownerOrder=viewer
    ?leaveOrder?.data??[]
    :activeLeavePeople(leaveData.allowances,year).map(row=>row.person);
-  const ordered=[...data].sort((a,b)=>Number(a.teamId)-Number(b.teamId)).map(group=>({...group,ownerOrder}));
+
+  const ordered=[...data].sort((a,b)=>Number(a.teamId)-Number(b.teamId)).map(group=>({
+   ...group,ownerOrder,clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
+    .filter(item=>item.teamId===group.teamId).map(item=>[item.project,item.client]))
+  }));
   renderViewerProjects(ordered);
-  feedback.textContent='';
+  feedback.textContent=clients.error?'발주처 정보를 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.':'';
  }catch(error){
   if(request===overviewRequest&&canReadAllTeams()&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
  }
