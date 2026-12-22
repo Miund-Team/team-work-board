@@ -1516,7 +1516,7 @@ dialog::backdrop { background: #1a151875; }
  #boardView>.filters>.mobile-filter-toggle:not([hidden]){display:block;grid-column:1/-1;justify-self:start}
  #boardView>.filters:not(.mobile-filters-open)>:not(.search,.mobile-filter-toggle){display:none}
  #boardView .order-toolbar{gap:7px;margin-block:9px}
- .app #board>.table-wrap{overflow:visible}
+ .app #board>.table-wrap{overflow:visible;background:transparent;border-color:transparent;box-shadow:none}
  .app #board table.tasks tbody>tr{
   grid-template-columns:repeat(2,minmax(0,1fr));
   grid-template-areas:"content content" "owner due" "stage category" "status chat";
@@ -1533,14 +1533,6 @@ dialog::backdrop { background: #1a151875; }
  .app #board td[data-mobile-label="진행상태"] select,.app #board td[data-mobile-label="채팅"] button{width:100%;min-height:42px}
  .app #board .detail:not([hidden]){margin-top:12px}
  body:not(.chat-window) dialog{max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);overflow:auto}
-}
-@media(max-width:760px){
- :root:not([data-custom-theme]) .app #boardView{background-color:#eeeff2}
- :root:not([data-custom-theme]) .app #boardView #board > :is(.table-wrap,.detail),
- :root:not([data-custom-theme]) .app #boardView #board table.tasks,
- :root:not([data-custom-theme]) .app #boardView #board table.tasks tbody > tr{
-  background-color:#fff
- }
 }
 @media(max-width:760px) and (orientation:portrait){
  .app #workBoardSidebar{padding-top:calc(12px + env(safe-area-inset-top))}
