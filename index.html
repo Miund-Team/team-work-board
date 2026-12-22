@@ -1517,6 +1517,9 @@ dialog::backdrop { background: #1a151875; }
  #boardView>.filters:not(.mobile-filters-open)>:not(.search,.mobile-filter-toggle){display:none}
  #boardView .order-toolbar{gap:7px;margin-block:9px}
  .app #board>.table-wrap{overflow:visible;background:transparent;border-color:transparent;box-shadow:none}
+ .app #boardView #board table.tasks,
+ .app #boardView #board table.tasks tbody{background:transparent}
+ .app #boardView #board table.tasks tbody > tr{background:#fff}
  .app #board table.tasks tbody>tr{
   grid-template-columns:repeat(2,minmax(0,1fr));
   grid-template-areas:"content content" "owner due" "stage category" "status chat";
