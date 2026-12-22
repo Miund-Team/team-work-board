@@ -1420,6 +1420,7 @@ dialog::backdrop { background: #1a151875; }
 .sidebar-pictogram[data-shape="gift"]::before{inset:34% 13% 9%;border-radius:1px;background:linear-gradient(to right,currentColor 0 43%,#ffde93 44% 57%,currentColor 58% 100%)}
 .sidebar-pictogram[data-shape="gift"]::after{inset:7% 20% 62%;background:radial-gradient(ellipse at center,transparent 39%,#ffde93 43% 57%,transparent 62%) left top/53% 100% no-repeat,radial-gradient(ellipse at center,transparent 39%,#ffde93 43% 57%,transparent 62%) right top/53% 100% no-repeat}
 </style>
+<style>#vendorView.read-only-vendors :is(.vendor-col-actions,.vendor-actions-heading){display:none}</style>
 <style>.sidebar .brand.brand-logo { display: block; padding: 0; margin: 0 2px 18px; }
 .sidebar .brand.brand-logo::before { content: none; }
 .sidebar .brand-logo img { display: block; width: 100%; height: auto; max-width: 124px; margin-inline: auto;filter:brightness(0) invert(1); }
@@ -1975,6 +1976,10 @@ let readCounts={};
 let statusColors={};
 let projectNotices={},projectMemos={};
 let sidebarOrder=[],suggestions=[],resources=[],activePage='projects',boardAlerts={};
+const viewerPages=['studioAll','vendors','childcareLaw','childcare','tools','serverIndex'];
+const isBoardViewer=()=>role==='viewer';
+const canReadAllTeams=()=>isBoardViewer()||role==='admin'||role==='middle_manager';
+const readViewer=section=>client.rpc('read_work_board_limited_view',{section});
 const boardPages=[
  {key:'teamChat',label:'익명 채팅방',icon:['M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 3v-3H3V7a2 2 0 0 1 2-2z','M7 9h10m-10 4h7']},
  {key:'calendar',label:'구글 캘린더',icon:['M5 5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z','M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2']},
@@ -2090,7 +2095,7 @@ function editingBoard(){
   document.activeElement?.matches('#tasks select');
 }
 async function refresh(force=false){
- if(!user||refreshing)return;
+ if(!user||isBoardViewer()||refreshing)return;
  if(!force&&editingBoard()){pending=true;return;}
  refreshing=true;
  const accountId=user.id;
@@ -2107,6 +2112,7 @@ async function refresh(force=false){
  }finally{refreshing=false;}
 }
 async function save(chatChange=null){
+ if(isBoardViewer())return false;
  if(!user||saving)return;
  const snapshot=chatChange?null:structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,resources,boardAlerts,leaveData});
  const accountId=user.id;
@@ -2155,7 +2161,7 @@ function clearSession(){
  tasks=[];catalog=Object.fromEntries(Object.keys(settingsKinds).map(key=>[key,[]]));
  leaveData={allowances:[],entries:[]};suggestions=[];resources=[];sidebarOrder=[];boardAlerts={};activePage='projects';
  suggestionCommentDrafts.clear();
- get('boardView').hidden=false;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
+ get('boardView').hidden=false;get('lawView').hidden=true;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  resetPersonalCalendar();get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
  for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog'])if(get(id).open)get(id).close();
@@ -2166,7 +2172,16 @@ async function enterBoard(session){
  clearSession();user=session.user;
  loadPersonalTheme(user.id);
  const {data,error}=await client.from('work_board_members') .select('role,team_id,is_middle_manager,leave_person').eq('user_id',user.id).maybeSingle();
- if(error||!data)throw new Error('등록된 팀원만 접속할 수 있습니다. 관리자에게 팀원 등록을 요청하세요.');
+ if(error)throw error;
+ if(!data){
+  const access=await readViewer('profile');
+  if(user?.id!==session.user.id)return;
+  if(access.error||access.data?.role!=='viewer')throw new Error('등록된 계정만 접속할 수 있습니다.');
+  role='viewer';document.body.classList.remove('chat-window');
+  updateAccountLabel();get('loginPanel').hidden=true;get('app').hidden=false;
+  get('settingsOpen').hidden=true;showPage('studioAll');return;
+ }
+ document.body.classList.toggle('chat-window',Boolean(chatWindowTask));
  role=data.role==='admin'?'admin':data.is_middle_manager?'middle_manager':data.role;
  homeTeamId=data.team_id;leavePerson=data.leave_person??'';
  teamId=homeTeamId;
@@ -2268,7 +2283,7 @@ async function init(){
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
   await enterBoard(data.session);
-  if(calendarOAuthCallback&&user&&role){
+  if(calendarOAuthCallback&&user&&role&&!isBoardViewer()){
    calendarOAuthHandling=true;
    showPage('calendar');
    try{
@@ -2341,6 +2356,7 @@ function publicMenuItems(order=sharedMenuOrder){
  return items;
 }
 function menuItems(){
+ if(isBoardViewer())return viewerPages.slice(1).map(key=>({...boardPages.find(item=>item.key===key),page:key}));
  const projects=choices('project').map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
  return [...projects,...publicMenuItems()];
 }
@@ -2348,7 +2364,7 @@ function resetSharedMenu(){
  sharedMenuSession++;sharedMenuOrder=[];sharedMenuRevision=-1;sharedMenuLoading=false;sharedMenuSaving=false;
 }
 async function refreshSharedMenu(force=false){
- if(!user||sharedMenuLoading||(!force&&sharedMenuSaving))return;
+ if(!user||isBoardViewer()||sharedMenuLoading||(!force&&sharedMenuSaving))return;
  const session=sharedMenuSession;
  sharedMenuLoading=true;
  try{
@@ -2457,7 +2473,8 @@ function updateWinterTitleDecoration(page){
  updateSeasonTitleDecoration(page);
 }
 function showPage(page){
- if(page==='studioAll'&&!(role==='admin'||role==='middle_manager'))page='studio';
+ if(isBoardViewer()&&!viewerPages.includes(page))page='studioAll';
+ if(page==='studioAll'&&!canReadAllTeams())page='studio';
  activePage=page;
  updateWinterTitleDecoration(page);
  if(page==='projects')acknowledgeProjectActivity(project);
@@ -2476,7 +2493,7 @@ function showPage(page){
  get('suggestionsView').hidden=page!=='suggestions';
  get('resourcesView').hidden=page!=='resources';
  get('vendorView').hidden=page!=='vendors';
- if(page==='vendors'){renderVendors();void loadVendors();}
+ if(page==='vendors'){get('vendorAdd').hidden=isBoardViewer();renderVendors();void loadVendors();}
  get('lawView').hidden=page!=='childcareLaw';
  if(page==='childcareLaw')renderLaws();
  get('serverIndexView').hidden=page!=='serverIndex';
@@ -2509,8 +2526,8 @@ function drawProjects(){
  projectFit(get('heading')).textContent=project||'등록된 프로젝트 없음';
  get('add').disabled=!project;
  const entries=[];
- if((role==='admin'||role==='middle_manager'))entries.push({label:'전체 프로젝트 현황',page:'studioAll',icon:['M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z']});
- entries.push({label:'팀 프로젝트 현황',page:'studio',icon:['M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M20 21v-2a4 4 0 0 0-3-3.9 M17 3.2a4 4 0 0 1 0 7.6']});
+ if(canReadAllTeams())entries.push({label:'전체 프로젝트 현황',page:'studioAll',icon:['M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z']});
+ if(!isBoardViewer())entries.push({label:'팀 프로젝트 현황',page:'studio',icon:['M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z','M20 21v-2a4 4 0 0 0-3-3.9 M17 3.2a4 4 0 0 1 0 7.6']});
  const group=page=>page==='projects'?'projects':(page==='racing'||page==='bingo')?'racing':(['tools','childcareLaw','childcare','serverIndex'].includes(page))?'tools':'shared';
  let previous='overview';
  for(const entry of menuItems()){
@@ -2981,7 +2998,7 @@ function renderStudioGroups(groups,all){
  const sections=groups.map(group=>{
   const section=el('section','','studio-team-group');
   if(all)section.append(el('h2',group.teamName));
-  const cards=group.projects.map(name=>studioProjectCard(name,group.tasks.filter(task=>task.project===name),today,group.teamId===teamId,studioProgressValues.get(progressKey(group.teamId,name)),group.projectNotices?.[name],group.statuses,group.teamId===teamId?(unreadByProject.get(name)??0):null));
+  const cards=group.projects.map(name=>studioProjectCard(name,group.tasks.filter(task=>task.project===name),today,!isBoardViewer()&&group.teamId===teamId,studioProgressValues.get(progressKey(group.teamId,name)),group.projectNotices?.[name],group.statuses,group.teamId===teamId?(unreadByProject.get(name)??0):null));
   section.append(...(cards.length?cards:[el('p','등록된 프로젝트가 없습니다.','muted')]));
   return section;
  });
@@ -2995,7 +3012,7 @@ function renderStudio(){
  renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks,projectNotices}],false);
 }
 async function renderAllTeams(){
- if(!(role==='admin'||role==='middle_manager')||activePage!=='studioAll')return;
+ if(!canReadAllTeams()||activePage!=='studioAll')return;
  const request=++overviewRequest;
  get('studioHeading').textContent='전체 프로젝트 현황';
  get('studioTeamName').textContent='';
@@ -3005,14 +3022,18 @@ async function renderAllTeams(){
  const feedback=get('studioFeedback');
  feedback.textContent='프로젝트 현황 불러오는 중…';
  try{
-  const [{data,error},progress]=await Promise.all([client.rpc('read_team_project_overview'),client.rpc('read_project_progress')]);
-  if(request!==overviewRequest||!(role==='admin'||role==='middle_manager')||activePage!=='studioAll')return;
-  if(error||!Array.isArray(data))throw error??new Error('Invalid overview');
-  if(!progress.error&&Array.isArray(progress.data))applyStudioProgress(progress.data);
-  const ownTeamFirst=[...data].sort((a,b)=>Number(b.teamId===teamId)-Number(a.teamId===teamId));
-  renderStudioGroups(ownTeamFirst,true);feedback.textContent='';
+  const viewer=isBoardViewer();
+  const [overview,progress]=viewer?[await readViewer('overview'),null]:
+   await Promise.all([client.rpc('read_team_project_overview'),client.rpc('read_project_progress')]);
+  if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
+  const data=viewer?overview.data?.groups:overview.data;
+  if(overview.error||!Array.isArray(data))throw overview.error??new Error('Invalid overview');
+  const progressData=viewer?overview.data?.progress:progress?.error?null:progress?.data;
+  if(Array.isArray(progressData))applyStudioProgress(progressData);
+  const ordered=[...data].sort((a,b)=>viewer?Number(a.teamId)-Number(b.teamId):Number(b.teamId===teamId)-Number(a.teamId===teamId));
+  renderStudioGroups(ordered,true);feedback.textContent='';
  }catch(error){
-  if(request===overviewRequest&&(role==='admin'||role==='middle_manager')&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
+  if(request===overviewRequest&&canReadAllTeams()&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
  }
 }
 get('studioRefreshAll').onclick=()=>void renderAllTeams();
@@ -4402,7 +4423,7 @@ function mergeLatestTeamChat(existing,latest){
 }
 
 async function refreshTeamChat(){
- if(!user||chatWindowTask)return;
+ if(!user||isBoardViewer()||chatWindowTask)return;
  const userId=user.id,request=++teamChatRequest;
  const open=activePage==='teamChat';
  const current=()=>user?.id===userId&&request===teamChatRequest;
@@ -4533,7 +4554,7 @@ async function loadServerIndex(){
  const version=serverIndexVersion;
  serverIndexLoading=true;get('serverIndexCount').textContent='프로젝트 목록 불러오는 중…';
  try{
-  const {data,error}=await client.rpc('read_sd4_project_index');
+  const {data,error}=await (isBoardViewer()?readViewer('sd4'):client.rpc('read_sd4_project_index'));
   if(version!==serverIndexVersion)return;
   if(error||!Array.isArray(data))throw error??new Error('Index unavailable');
   serverIndexOrder=data;
@@ -5445,6 +5466,7 @@ function vendorCellSpans(people,readValue){
 }
 
 function renderVendors(){
+ get('vendorView').classList.toggle('read-only-vendors',isBoardViewer());
  const results=vendors.filter(entry=>matchesVendor(entry,get('vendorSearch').value))
   .sort(compareVendors);
  get('vendorCount').textContent=results.length+'개 연락처';
@@ -5459,11 +5481,14 @@ function renderVendors(){
    ];
    return people.map((entry,index)=>{
   const row=leaveRow([trade||'—',company,entry.person||'—',entry.position||'—',formatVendorPhone(entry.phone),entry.email||'—','']);
-  const edit=button('수정',()=>openVendor(entry));
-  edit.setAttribute('aria-label',entry.name+' 수정');
-  const remove=button('삭제',()=>void deleteVendor(entry),'btn danger');
-  remove.setAttribute('aria-label',entry.name+' 삭제');
-  const actions=el('div','','vendor-row-actions');actions.append(edit,remove);row.cells[6].classList.add('vendor-actions-cell');row.cells[6].append(actions);
+  if(isBoardViewer())row.deleteCell(6);
+  else{
+   const edit=button('수정',()=>openVendor(entry));
+   edit.setAttribute('aria-label',entry.name+' 수정');
+   const remove=button('삭제',()=>void deleteVendor(entry),'btn danger');
+   remove.setAttribute('aria-label',entry.name+' 삭제');
+   const actions=el('div','','vendor-row-actions');actions.append(edit,remove);row.cells[6].classList.add('vendor-actions-cell');row.cells[6].append(actions);
+  }
   for(let field=spans.length-1;field>=0;field--){
    const span=spans[field][index],cell=field+2;
    if(span>1)row.cells[cell].rowSpan=span;
@@ -5479,7 +5504,7 @@ function renderVendors(){
  ));
  if(!results.length){
   const row=leaveRow([vendors.length?'검색 결과가 없습니다.':'등록된 업체가 없습니다.']);
-  row.cells[0].colSpan=7;get('vendorRows').append(row);
+  row.cells[0].colSpan=isBoardViewer()?6:7;get('vendorRows').append(row);
  }
 }
 
@@ -5492,11 +5517,11 @@ async function loadVendors(){
  feedback.textContent='연락처를 불러오는 중…';
  const records=[];
  for(let offset=0;;offset+=500){
-  const {data,error}=await client.from('work_board_vendor_contacts').select('id,name,trade,person,position,phone,email,revision').order('id').range(offset,offset+499);
+  const {data,error}=await (isBoardViewer()?readViewer('vendors'):client.from('work_board_vendor_contacts').select('id,name,trade,person,position,phone,email,revision').order('id').range(offset,offset+499));
   if(request!==vendorRequest||user?.id!==viewer)return;
   if(error){feedback.textContent='업체 연락처를 불러오지 못했습니다.';return;}
   records.push(...data);
-  if(data.length<500)break;
+  if(isBoardViewer()||data.length<500)break;
  }
  vendors=records;
  if(get('vendorDialog').open)updateVendorPhoneWarning();
@@ -5504,6 +5529,7 @@ async function loadVendors(){
  feedback.textContent='';
 }
 async function mutateVendor(entry,values){
+ if(isBoardViewer())throw Error('조회 전용 계정입니다.');
  let query=client.from('work_board_vendor_contacts');
  if(entry){
   query=values?query.update({...values,revision:entry.revision+1}):query.delete();
@@ -5544,7 +5570,7 @@ function updateVendorPhoneWarning(){
  warning.hidden=!duplicate;
 }
 function openVendor(entry=null){
- if(!user||!role||saving)return;
+ if(!user||!role||isBoardViewer()||saving)return;
  vendorEditing=entry;
  get('vendorForm').reset();get('vendorError').textContent='';
  get('vendorDialogTitle').textContent=entry?'업체 수정':'업체 등록';
