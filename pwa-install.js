@@ -4,6 +4,7 @@ const installControls=[...document.querySelectorAll('[data-install-app]')];
 const standalone=matchMedia('(display-mode: standalone)');
 const refreshInstallControls=()=>{
  const installed=standalone.matches||navigator.standalone===true;
+ document.body.classList.toggle('standalone-board',installed);
  const nested=new URLSearchParams(location.hash.slice(1)).has('chat');
  for(const control of installControls)control.hidden=installed||nested||!window.isSecureContext;
 };
