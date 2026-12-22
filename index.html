@@ -3114,7 +3114,7 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
   :manualProgress==null?completedLabel+' · '+percent+'%':'진행률 '+percent+'% · 직접 설정 · '+completedLabel;
  actions.append(el('span',progressLabel,'studio-ratio'));
  if(canOpen&&(role==='admin'||role==='middle_manager')){
-  const configure=button('진행률 설정',()=>openStudioProgress(name,percent,manualProgress),'btn');
+  const configure=button('진행률 설정',()=>openStudioProgress(name,percent,manualProgress),'btn primary');
   configure.setAttribute('aria-label',name+' 진행률 설정');actions.append(configure);
  }
  if(canOpen){
