@@ -1602,6 +1602,8 @@ dialog::backdrop { background: #1a151875; }
 .viewer-project-link>:nth-child(2),.viewer-project-link>:nth-child(3),.viewer-project-columns>:nth-child(2),.viewer-project-columns>:nth-child(3){position:relative;align-content:center}
 .viewer-project-link>:nth-child(2)::before,.viewer-project-link>:nth-child(3)::before{content:'';position:absolute;inset-block:0;inset-inline-start:calc(var(--viewer-column-gap) / -2);border-inline-start:1px solid var(--line,#dce5dd);pointer-events:none}
 .viewer-project-link>:first-child,.viewer-project-link>:last-child{align-content:center}
+.viewer-project-link>:first-child{padding-inline-end:6px}
+.viewer-project-link>.viewer-project-notice{padding-inline-start:6px}
 @media(max-width:520px){.viewer-project-link,.viewer-project-columns{--viewer-column-gap:8px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) 2.8rem 10px;padding-inline:10px}}
 .viewer-project-link strong{min-width:0;overflow-wrap:anywhere}
 .viewer-project-name{display:grid;gap:4px;min-width:0}
@@ -3107,7 +3109,10 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  const heading=el('header','','studio-heading');
  const actions=el('div','','actions');
  const completedLabel=total?'완료 '+closed+'/'+total+'건':'등록된 업무 없음';
- actions.append(el('span',manualProgress==null?completedLabel+' · '+percent+'%':'진행률 '+percent+'% · 직접 설정 · '+completedLabel,'studio-ratio'));
+ const missingProgress=activePage==='studioAll'&&manualProgress==null;
+ const progressLabel=missingProgress?'진행률 확인필요 · '+completedLabel
+  :manualProgress==null?completedLabel+' · '+percent+'%':'진행률 '+percent+'% · 직접 설정 · '+completedLabel;
+ actions.append(el('span',progressLabel,'studio-ratio'));
  if(canOpen&&(role==='admin'||role==='middle_manager')){
   const configure=button('진행률 설정',()=>openStudioProgress(name,percent,manualProgress),'btn');
   configure.setAttribute('aria-label',name+' 진행률 설정');actions.append(configure);
@@ -3121,7 +3126,8 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  track.setAttribute('role','progressbar');track.setAttribute('aria-label',name+' 진행률');
  track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(percent));
  fill.style.width=percent+'%';track.append(fill);
- card.append(heading,track);
+ card.append(heading);
+ if(!missingProgress)card.append(track);
  const metricGrid=el('div','','studio-metrics');
  const metrics=studioSummaryStates.map(status=>[status,counts.get(status)??0]);
  if(activePage!=='studioAll')metrics.push(['읽지 않은 메시지',unreadMessages??'—']);
@@ -3132,8 +3138,7 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
  }));
  card.append(metricGrid);
  const noticePanel=el('section','','studio-project-notice');
- const noticeLabel=activePage==='studioAll'?'일정':'공지사항';
- noticePanel.append(el('h3',noticeLabel),el('p',notice?.trim()||(activePage==='studioAll'?'등록된 일정이 없습니다.':'등록된 공지사항이 없습니다.'),notice?.trim()?'':'muted'));
+ noticePanel.append(el('h3','공지사항'),el('p',notice?.trim()||'등록된 공지사항이 없습니다.',notice?.trim()?'':'muted'));
  card.append(noticePanel);
  const ownerNames=ownerOrder?viewerOrderedOwners(owners.keys(),ownerOrder):[...owners.keys()];
  const summaries=ownerNames.map(owner=>{
@@ -3170,7 +3175,8 @@ function studioProjectCard(name,projectTasks,today,canOpen,manualProgress,notice
 let viewerProjectSelection=null;
 function viewerOrderedOwners(owners,order=[]){
  const ranks=new Map(order.map((name,index)=>[name.trim(),index]));
- return [...owners].sort((a,b)=>(ranks.get(a?.trim())??Infinity)-(ranks.get(b?.trim())??Infinity));
+ return [...owners].filter(name=>ranks.has(name?.trim()))
+  .sort((a,b)=>ranks.get(a.trim())-ranks.get(b.trim()));
 }
 function renderViewerProjects(groups,focus=false){
  const root=get('studioProjects');
@@ -3233,9 +3239,8 @@ function renderViewerProjects(groups,focus=false){
  for(const team of groups){
   for(const projectName of team.projects){
    const projectTasks=team.tasks.filter(task=>task.project===projectName);
-   const completed=projectTasks.filter(task=>!isStudioOpen(task,team.statuses)).length;
    const key=progressKey(team.teamId,projectName);
-   const percent=studioProgressValues.get(key)??(projectTasks.length?Math.round(completed/projectTasks.length*100):0);
+   const percent=studioProgressValues.get(key);
    const open=button('',()=>{
     viewerProjectSelection={teamId:team.teamId,name:projectName};
     renderViewerProjects(groups,true);
@@ -3248,7 +3253,9 @@ function renderViewerProjects(groups,focus=false){
    const owners=viewerOrderedOwners(new Set(projectTasks.map(task=>task.owner?.trim()).filter(Boolean)),team.ownerOrder);
    if(owners.length)title.append(el('span','담당자 · '+owners.join(', '),'viewer-project-owners'));
    const notice=el('span',team.projectNotices?.[projectName]?.trim()||'','viewer-project-notice');
-   open.append(title,notice,el('span',percent+'%','viewer-project-percent'),arrow);
+   const progress=el('span',percent==null?'확인필요':percent+'%','viewer-project-percent');
+   if(percent==null)progress.style.fontSize='.75rem';
+   open.append(title,notice,progress,arrow);
    rows.append(open);
   }
  }
