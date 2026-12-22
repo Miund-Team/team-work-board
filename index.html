@@ -1547,7 +1547,7 @@ dialog::backdrop { background: #1a151875; }
 <h1 id="loginHeading">미우앤디자인 설계실 업무보드</h1>
 <form id="loginForm"><label for="email">팀원 이메일</label><input class="field" type="email" id="email" autocomplete="username" required>
 <label for="password">비밀번호</label><input class="field" type="password" id="password" autocomplete="current-password" required>
-<div class="actions login-actions"><button class="btn primary" id="loginButton">로그인</button><button class="btn install-app-button" type="button" data-install-app hidden>앱 설치</button></div></form>
+<div class="actions login-actions"><button class="btn primary" id="loginButton">로그인</button><button class="btn" type="button" id="passwordFind">비밀번호 찾기</button><button class="btn install-app-button" type="button" data-install-app hidden>앱 설치</button></div></form>
 <p class="feedback" id="authNotice" role="status"></p>
 <footer class="login-policy-links" aria-label="정책 문서"><a href="privacy.html">개인정보처리방침</a><a href="terms.html">서비스 이용약관</a></footer>
 </section>
@@ -1995,7 +1995,7 @@ dialog::backdrop { background: #1a151875; }
 <div class="actions"><button class="btn" id="settingsClose" type="button">닫기</button></div>
 </dialog>
 <dialog id="nicknameDialog" aria-labelledby="nicknameHeading">
-<form id="nicknameForm"><h2 id="nicknameHeading">닉네임 설정</h2>
+<form id="nicknameForm"><h2 id="nicknameHeading">내 계정</h2>
 <label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
 <div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기본 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option><option value="christmas">크리스마스 · 딥그린 / 크림</option><option value="spring">사계절 · 봄 벚꽃</option><option value="summer">사계절 · 여름 해변</option><option value="autumn">사계절 · 가을 단풍</option><option value="winter">사계절 · 겨울 소품</option><option value="custom">커스터마이징</option></select><div class="theme-switch"><label for="logoColorPreference">사이드바 로고 색상</label><select id="logoColorPreference" class="field"><option value="white">화이트</option><option value="white-70">화이트 70%</option><option value="white-50">화이트 50%</option><option value="gray">그레이</option><option value="black">블랙</option><option value="brown">갈색</option></select></div>
 <div id="customThemeColors" class="custom-theme-colors" hidden>
@@ -2014,8 +2014,45 @@ dialog::backdrop { background: #1a151875; }
  </div>
 </section>
 <p class="feedback" id="nicknameError" role="status"></p>
-<div class="actions"><button class="btn" id="nicknameCancel" type="button">취소</button><button class="btn primary" id="nicknameSave">저장</button></div>
+<div class="actions"><button class="btn" id="accountPasswordChange" type="button">비밀번호 변경</button>
+<button class="btn" id="nicknameCancel" type="button">취소</button><button class="btn primary" id="nicknameSave">저장</button></div>
 </form></dialog>
+<dialog id="passwordFindDialog" aria-labelledby="passwordFindHeading">
+ <form id="passwordFindForm">
+  <h2 id="passwordFindHeading">비밀번호 찾기</h2>
+  <label for="passwordFindEmail">등록된 이메일</label>
+  <input id="passwordFindEmail" class="field" type="email" autocomplete="email" required>
+  <p id="passwordFindFeedback" class="feedback" role="status"></p>
+  <div class="actions">
+   <button id="passwordFindClose" class="btn" type="button">닫기</button>
+   <button id="passwordFindSend" class="btn primary">재설정 이메일 보내기</button>
+  </div>
+ </form>
+</dialog>
+<dialog id="passwordChangeDialog" aria-labelledby="passwordChangeHeading">
+ <form id="passwordChangeForm">
+  <h2 id="passwordChangeHeading">비밀번호 변경</h2>
+  <p id="passwordChangeAccount" class="muted"></p>
+  <div id="accountCurrentPasswordGroup">
+   <label for="accountCurrentPassword">현재 비밀번호</label>
+   <input id="accountCurrentPassword" class="field" type="password" autocomplete="current-password">
+  </div>
+  <label for="accountNewPassword">새 비밀번호</label>
+  <input id="accountNewPassword" class="field" type="password" minlength="8" autocomplete="new-password" required>
+  <label for="accountNewPasswordConfirm">새 비밀번호 확인</label>
+  <input id="accountNewPasswordConfirm" class="field" type="password" minlength="8" autocomplete="new-password" required>
+  <div id="passwordNonceGroup" hidden>
+   <label for="passwordNonce">이메일 확인 코드</label>
+   <input id="passwordNonce" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="12">
+   <button id="passwordNonceSend" class="btn" type="button">확인 코드 보내기</button>
+  </div>
+  <p id="passwordChangeFeedback" class="feedback" role="status"></p>
+  <div class="actions">
+   <button id="passwordChangeClose" class="btn" type="button">닫기</button>
+   <button id="passwordChangeSave" class="btn primary">새 비밀번호 저장</button>
+  </div>
+ </form>
+</dialog>
 <dialog id="noticeDialog" aria-labelledby="noticeDialogTitle"><form id="noticeForm">
 <h2 id="noticeDialogTitle">공지사항 수정</h2>
 <label for="noticeDraft" id="noticeDraftLabel">공지 내용</label><textarea id="noticeDraft" class="field" rows="6" maxlength="2000"></textarea>
@@ -2114,6 +2151,8 @@ function takeCalendarOAuthCallback(){
 }
 const calendarOAuthCallback=takeCalendarOAuthCallback();
 let homeTeamId=null,homeTeamName='',leavePerson='';
+const recoveryRedirect='https://miund-team.github.io/team-work-board/?auth=recovery';
+const recoveryLanding=new URLSearchParams(location.search).get('auth')==='recovery';
 const client=globalThis.supabase?.createClient(
  'https://pqzszfrkzttbjrapfhzn.supabase.co',
  'sb_publishable_AKZuWx7mytGLbEREXQOrPw_7RMyV9ma'
@@ -2450,15 +2489,174 @@ get('nicknameForm').onsubmit=async e=>{
  }catch(error){notice.textContent=error.message;}
  finally{get('nicknameSave').disabled=false;}
 };
+let passwordTarget=null;
+let recoverySession=null;
+let resolveRecovery;
+const recoveryEvent=recoveryLanding?new Promise(resolve=>{resolveRecovery=resolve;}):null;
+function openPasswordChange(mode,account){
+ const change=mode==='change';
+ get('passwordChangeForm').reset();
+ get('passwordChangeFeedback').textContent='';
+ get('passwordChangeSave').disabled=false;
+ get('passwordNonceGroup').hidden=true;
+ get('passwordNonce').required=false;
+ get('accountCurrentPasswordGroup').hidden=!change;
+ get('accountCurrentPassword').required=change;
+ get('accountCurrentPassword').disabled=!change;
+ get('passwordChangeHeading').textContent=change?'비밀번호 변경':'비밀번호 재설정';
+ get('passwordChangeAccount').textContent=account.email??'';
+ passwordTarget={mode,accountId:account.id};
+ get('passwordChangeDialog').showModal();
+ get(change?'accountCurrentPassword':'accountNewPassword').focus();
+}
+function removeRecoveryLocation(){
+ const url=new URL(location.href);
+ for(const key of ['auth','code','error','error_code','error_description'])url.searchParams.delete(key);
+ url.hash='';
+ history.replaceState(null,'',url.href);
+}
+async function finishPasswordRecovery(message){
+ recoverySession=null;
+ passwordTarget=null;
+ get('passwordChangeDialog').close();
+ clearSession();
+ try{
+  const {error}=await client.auth.signOut({scope:'local'});
+  if(error)throw error;
+  removeRecoveryLocation();
+  get('authNotice').textContent=message;
+  get('loginButton').disabled=false;
+ }catch{
+  get('loginButton').disabled=true;
+  get('authNotice').textContent='복구 세션을 종료하지 못했습니다. 페이지를 새로고침해 주세요.';
+ }
+}
+get('passwordFind').onclick=()=>{
+ get('passwordFindEmail').value=get('email').value.trim();
+ get('passwordFindFeedback').textContent='';
+ get('passwordFindDialog').showModal();
+ get('passwordFindEmail').focus();
+};
+get('passwordFindClose').onclick=()=>get('passwordFindDialog').close();
+get('passwordFindForm').onsubmit=async event=>{
+ event.preventDefault();
+ const button=get('passwordFindSend'),feedback=get('passwordFindFeedback');
+ if(button.disabled)return;
+ button.disabled=true;
+ feedback.textContent='';
+ try{
+  const email=get('passwordFindEmail').value.trim();
+  const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:recoveryRedirect});
+  if(error)throw error;
+  feedback.textContent='등록된 이메일이라면 재설정 링크가 발송됩니다. 받은편지함을 확인해 주세요.';
+ }catch(error){
+  feedback.textContent=error.status===429?'요청이 많습니다. 잠시 후 다시 시도해 주세요.':'재설정 이메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
+ }finally{button.disabled=false;}
+};
+get('accountPasswordChange').onclick=()=>{
+ if(!user)return;
+ get('nicknameDialog').close();
+ openPasswordChange('change',user);
+};
+get('passwordChangeClose').onclick=()=>{if(!get('passwordChangeSave').disabled||!passwordTarget)get('passwordChangeDialog').close();};
+get('passwordChangeDialog').addEventListener('cancel',event=>{
+ if(passwordTarget&&get('passwordChangeSave').disabled)event.preventDefault();
+});
+get('passwordChangeDialog').addEventListener('close',()=>{
+ const recovery=passwordTarget?.mode==='recovery';
+ passwordTarget=null;
+ get('passwordChangeForm').reset();
+ if(recovery)void finishPasswordRecovery('재설정을 취소했습니다. 다시 요청하거나 로그인해 주세요.');
+});
+get('passwordNonceSend').onclick=async()=>{
+ const button=get('passwordNonceSend'),feedback=get('passwordChangeFeedback'),target=passwordTarget;
+ if(!target||button.disabled)return;
+ button.disabled=true;
+ try{
+  const {error}=await client.auth.reauthenticate();
+  if(error)throw error;
+  if(passwordTarget===target){
+   feedback.textContent='확인 코드를 이메일로 보냈습니다.';
+   get('passwordNonce').focus();
+  }
+ }catch{
+  if(passwordTarget===target)feedback.textContent='확인 코드를 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
+ }finally{button.disabled=false;}
+};
+get('passwordChangeForm').onsubmit=async event=>{
+ event.preventDefault();
+ const target=passwordTarget,button=get('passwordChangeSave'),feedback=get('passwordChangeFeedback');
+ if(!target||button.disabled)return;
+ const recovery=target.mode==='recovery';
+ const accountId=recovery?recoverySession?.user.id:user?.id;
+ if(!accountId||accountId!==target.accountId)return;
+ const password=get('accountNewPassword').value;
+ if(password.length<8){feedback.textContent='새 비밀번호를 8자 이상 입력해 주세요.';return;}
+ if(password!==get('accountNewPasswordConfirm').value){feedback.textContent='두 비밀번호가 일치하지 않습니다.';get('accountNewPasswordConfirm').focus();return;}
+ const attributes={password};
+ if(!recovery)attributes.current_password=get('accountCurrentPassword').value;
+ const nonce=get('passwordNonce').value.trim();
+ if(nonce)attributes.nonce=nonce;
+ button.disabled=true;
+ feedback.textContent='';
+ try{
+  const {data:sessionData,error:sessionError}=await client.auth.getSession();
+  if(sessionError||sessionData.session?.user.id!==target.accountId||passwordTarget!==target)throw Error('SESSION_CHANGED');
+  const {error}=await client.auth.updateUser(attributes);
+  if(error)throw error;
+  if(passwordTarget!==target)return;
+  get('passwordChangeForm').reset();
+  if(recovery){await finishPasswordRecovery('비밀번호를 재설정했습니다. 새 비밀번호로 로그인해 주세요.');return;}
+  passwordTarget=null;
+  feedback.textContent='비밀번호를 변경했습니다.';
+ }catch(error){
+  if(passwordTarget!==target)return;
+  if(error.code==='reauthentication_needed'||error.code==='reauthentication_not_valid'){
+   get('passwordNonceGroup').hidden=false;
+   get('passwordNonce').required=true;
+   feedback.textContent='이메일 확인 코드를 받아 입력한 뒤 다시 저장해 주세요.';
+  }else if(error.code==='weak_password'){
+   feedback.textContent='회사 비밀번호 기준을 충족하는 새 비밀번호를 입력해 주세요.';
+  }else if(error.code==='same_password'){
+   feedback.textContent='현재와 다른 새 비밀번호를 입력해 주세요.';
+  }else{
+   feedback.textContent=recovery?'비밀번호를 재설정하지 못했습니다. 링크가 만료됐다면 다시 요청해 주세요.':'비밀번호를 변경하지 못했습니다. 현재 비밀번호를 확인하고 다시 시도해 주세요.';
+  }
+ }finally{button.disabled=false;}
+};
 async function init(){
  if(!client){
   get('authNotice').textContent='로그인 모듈을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';
   get('loginButton').disabled=true;return;
  }
- client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')clearSession();else if(event==='USER_UPDATED'&&user&&user.id===session?.user.id){user=session.user;updateAccountLabel();}});
+ if(recoveryLanding)get('loginButton').disabled=true;
+ client.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'&&recoveryLanding&&session){
+   recoverySession=session;
+   resolveRecovery?.();
+   return;
+  }
+  if(event==='SIGNED_OUT'){
+   clearSession();
+   get('passwordChangeDialog').close();
+  }
+  else if(event==='USER_UPDATED'&&user&&user.id===session?.user.id){user=session.user;updateAccountLabel();}
+ });
  try{
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
+  if(recoveryLanding){
+   if(data.session&&!recoverySession){
+    let timeout;
+    await Promise.race([recoveryEvent,new Promise(resolve=>{timeout=setTimeout(resolve,1500);})]);
+    clearTimeout(timeout);
+   }
+   if(recoverySession&&data.session?.user.id===recoverySession.user.id){
+    clearSession();
+    openPasswordChange('recovery',recoverySession.user);
+   }else await finishPasswordRecovery('재설정 링크가 유효하지 않거나 만료되었습니다. 새 링크를 요청해 주세요.');
+   return;
+  }
   await enterBoard(data.session);
   if(calendarOAuthCallback&&user&&role&&!isBoardViewer()){
    calendarOAuthHandling=true;
