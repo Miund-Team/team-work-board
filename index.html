@@ -1437,7 +1437,7 @@ dialog::backdrop { background: #1a151875; }
 </style>
 <div class="screen-notice-stack">
 <aside class="chat-toast assignment-toast" id="assignmentToast" aria-label="새 업무 배정 알림" hidden>
- <div role="status" aria-live="polite"><strong>새 업무가 배정되었습니다</strong><p id="assignmentToastSummary"></p></div>
+ <div role="status" aria-live="polite"><strong id="assignmentToastTitle">새 업무가 배정되었습니다</strong><p id="assignmentToastSummary"></p></div>
  <div class="actions"><button class="btn primary" id="assignmentToastOpen" type="button">업무 보기</button><button class="btn" id="assignmentToastClose" type="button">닫기</button></div>
 </aside>
 <aside class="chat-toast" id="chatToast" aria-label="새 채팅 알림" hidden>
@@ -1955,6 +1955,18 @@ dialog::backdrop { background: #1a151875; }
 <p class="feedback" id="formError" role="status"></p>
 <div class="actions"><button class="btn" id="cancel" type="button">취소</button><button class="btn primary">저장하기</button></div>
 </form></dialog>
+<style>
+.review-status td .task-reviewer,.task-reviewer{display:block;margin:4px auto 0;padding:2px 4px;font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+</style>
+<dialog id="reviewRequest" aria-labelledby="reviewRequestTitle">
+ <form id="reviewRequestForm">
+  <h2 id="reviewRequestTitle">검토자 지정</h2>
+  <p id="reviewRequestTask" class="muted"></p>
+  <label for="reviewRequestPerson">검토자</label>
+  <select id="reviewRequestPerson" class="field" required></select>
+  <div class="actions"><button id="reviewRequestCancel" class="btn" type="button">취소</button><button class="btn primary">저장하기</button></div>
+ </form>
+</dialog>
 <dialog id="settings" aria-labelledby="settingsHeading">
 <h2 id="settingsHeading">프로젝트 설정</h2>
 <label for="settingsKind">관리할 항목</label><select class="field" id="settingsKind"></select>
@@ -2195,7 +2207,7 @@ function acknowledgeProjectActivity(name){
 function applyBoard(data){
  if(data.revision<revision||data.sharedRevision<sharedRevision)return;
  initializeProjectActivity(data.board.tasks);
- checkAssignmentNotices(data.board.tasks);
+ checkAssignmentNotices(data.board.tasks,data.board.catalog.status[3]);
  checkScreenChatNotices(data.board.tasks);
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
@@ -2218,7 +2230,7 @@ function applyBoard(data){
  }
 }
 function editingBoard(){
- return saving||get('dialog').open||get('settings').open||get('noticeDialog').open||get('suggestionDialog').open||get('resourceDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
+ return saving||get('reviewRequest').open||get('dialog').open||get('settings').open||get('noticeDialog').open||get('suggestionDialog').open||get('resourceDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
   document.activeElement?.matches('#tasks select');
 }
 async function refresh(force=false){
@@ -3352,6 +3364,35 @@ function compareTaskOrder(a,b){
  if(aCompleted)return (a.completedOrder??0)-(b.completedOrder??0);
  return taskPriorityRank(b)-taskPriorityRank(a);
 }
+const isReviewRequestStatus=status=>status===choices('status')[3];
+async function chooseTaskReviewer(task){
+ const dialog=get('reviewRequest'),select=get('reviewRequestPerson');
+ const accountId=user.id,currentTeam=teamId;
+ const {data,error}=await client.rpc('read_work_board_reviewers');
+ if(user?.id!==accountId||currentTeam!==teamId||dialog.open)return null;
+ if(error){
+  get('feedback').textContent='검토자 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  return null;
+ }
+ const people=data??[];
+ select.replaceChildren(option('','검토자를 선택해 주세요'),...people.map(account=>option(account.id,account.name)));
+ select.value=people.some(account=>account.id===task.reviewer?.id)?task.reviewer.id:'';
+ get('reviewRequestTask').textContent=task.project+' · '+taskLabel(task);
+ return new Promise(resolve=>{
+  let reviewer=null;
+  get('reviewRequestCancel').onclick=()=>dialog.close();
+  get('reviewRequestForm').onsubmit=event=>{
+   event.preventDefault();
+   const person=people.find(account=>account.id===select.value);
+   if(!person)return;
+   reviewer=task.reviewer?.id===person.id?task.reviewer:{id:person.id,name:person.name,requestId:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2)};
+   dialog.close();
+  };
+  dialog.addEventListener('close',()=>resolve(reviewer),{once:true});
+  dialog.showModal();
+  select.focus();
+ });
+}
 function setTaskStatus(task,status){
  if(task.status!==status){
   if(task.status!==undefined){
@@ -3418,19 +3459,38 @@ function drawList(){
   statusSelect.value=t.status;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
   statusSelect.setAttribute('aria-label',taskLabel(t)+' 진행상태');
   statusSelect.onchange=async()=>{
-   const wasCompleted=isTaskCompleted(t.status);
-   setTaskStatus(t,statusSelect.value);statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
+   const next=statusSelect.value,wasCompleted=isTaskCompleted(t.status),accountId=user.id;
+   statusSelect.value=t.status;
+   if(isReviewRequestStatus(next)){
+    const reviewer=await chooseTaskReviewer({...t,reviewer:null});
+    if(!reviewer||user?.id!==accountId||!tasks.includes(t))return;
+    t.reviewer=reviewer;
+   }
+   setTaskStatus(t,next);
+   statusSelect.value=t.status;statusSelect.dataset.status=t.status;paintStatus(statusSelect,t.status);
    row.dataset.completed=String(isTaskCompleted(t.status));
    const filter=get('statusFilter'),hideCompleted=!showCompleted&&isTaskCompleted(t.status);
    const leaveFilter=filter.value&&filter.value!==t.status;
    const orderChanged=wasCompleted!==(isTaskCompleted(t.status));
-   if(orderChanged||leaveFilter)drawList();
+   if(orderChanged||leaveFilter||isReviewRequestStatus(next)||t.reviewer)drawList();
    await save();
    if(hideCompleted)get('showCompletedTasks').focus();
    else if(leaveFilter)filter.focus();
    else if(orderChanged)get('task-status-'+t.id)?.focus();
   };
   status.append(statusSelect);
+   if(isReviewRequestStatus(t.status)){
+    const change=button(t.reviewer?'검토자 · '+t.reviewer.name:'검토자 지정',async()=>{
+     const accountId=user.id,reviewer=await chooseTaskReviewer(t);
+     if(!reviewer||user?.id!==accountId||!tasks.includes(t)||reviewer===t.reviewer)return;
+     t.reviewer=reviewer;
+     drawList();
+     await save();
+     get('task-reviewer-'+t.id)?.focus();
+    },'text-button task-reviewer');
+    change.id='task-reviewer-'+t.id;
+    status.append(change);
+   }
   const total=t.messages.length;
   const unread=unreadCount(t);
   const label=unread?'새 메시지 '+unread:total?'확인함 '+total:'채팅 없음';
@@ -3563,7 +3623,7 @@ get('cancel').onclick=()=>get('dialog').close();
 get('reset').onclick=()=>{resetFilters();drawList();};
 get('search').oninput=drawList;
 for(const key of filterKeys)get(key+'Filter').onchange=drawList;
-get('taskForm').onsubmit=e=>{
+get('taskForm').onsubmit=async e=>{
  e.preventDefault();
  const values=Object.fromEntries(fields.map(key=>[key,get(key).value.trim()]));
  values.project=project;
@@ -3573,6 +3633,11 @@ get('taskForm').onsubmit=e=>{
  if(missing){get('formError').textContent='별표가 있는 항목을 입력해 주세요.';get(missing).focus();return;}
  const existing=tasks.find(t=>t.id===editing);
  const t=existing??{id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),messages:[]};
+ if(isReviewRequestStatus(values.status)&&(!existing?.reviewer||!isReviewRequestStatus(existing.status))){
+  const accountId=user.id,reviewer=await chooseTaskReviewer({...values,reviewer:null});
+  if(!reviewer||user?.id!==accountId||(existing&&!tasks.includes(existing)))return;
+  t.reviewer=reviewer;
+ }
  setTaskStatus(t,values.status);
  Object.assign(t,values);
  if(!existing){
@@ -4466,18 +4531,19 @@ renderChildcareRooms();
 
 
 
-let assignmentAccount=null,knownAssignmentIds=null,pendingAssignments=[];
+let assignmentAccount=null,knownAssignmentIds=null,pendingAssignments=[],pendingReviewRequests=[],seenReviewRequests=new Set();
 function resetAssignmentNotices(){
- assignmentAccount=null;knownAssignmentIds=null;pendingAssignments=[];
+ assignmentAccount=null;knownAssignmentIds=null;pendingAssignments=[];pendingReviewRequests=[];seenReviewRequests=new Set();
  renderAssignmentNotice();
 }
 function renderAssignmentNotice(){
- const task=pendingAssignments[0],toast=get('assignmentToast');
+ const review=pendingReviewRequests[0],task=review??pendingAssignments[0],toast=get('assignmentToast');
+ get('assignmentToastTitle').textContent=review?'검토 요청이 도착했습니다':'새 업무가 배정되었습니다';
  toast.hidden=!task;
  get('assignmentToastSummary').textContent=task
-  ?task.project+' · '+taskLabel(task)+(pendingAssignments.length>1?'\n대기 중인 새 업무 '+(pendingAssignments.length-1)+'건':''):'';
+  ?task.project+' · '+taskLabel(task)+(!review&&pendingAssignments.length>1?'\n대기 중인 새 업무 '+(pendingAssignments.length-1)+'건':''):'';
 }
-function checkAssignmentNotices(boardTasks){
+function checkAssignmentNotices(boardTasks,reviewStatus=choices('status')[3]){
  if(!user||chatWindowTask)return;
  const key='work-board-assignment-notices:'+user.id+':'+teamId;
  if(assignmentAccount!==key){
@@ -4485,8 +4551,12 @@ function checkAssignmentNotices(boardTasks){
   try{
    const saved=JSON.parse(localStorage.getItem(key)??'null');
    if(Array.isArray(saved))knownAssignmentIds=new Set(saved);
+   const reviews=JSON.parse(localStorage.getItem(key+':reviews')??'[]');
+   if(Array.isArray(reviews))seenReviewRequests=new Set(reviews);
   }catch{}
  }
+ pendingReviewRequests=boardTasks.filter(task=>task.reviewer?.id===user.id&&task.reviewer.requestId&&
+  task.status===reviewStatus&&!seenReviewRequests.has(task.reviewer.requestId));
  const nickname=currentNickname();
  const myTasks=new Map(boardTasks.filter(task=>nickname&&task.owner===nickname).map(task=>[task.id,task]));
  pendingAssignments=pendingAssignments.map(task=>myTasks.get(task.id)).filter(Boolean);
@@ -4503,16 +4573,26 @@ function checkAssignmentNotices(boardTasks){
  try{localStorage.setItem(key,JSON.stringify([...knownAssignmentIds]));}catch{}
  renderAssignmentNotice();
 }
+function acknowledgeTaskNotice(){
+ const review=pendingReviewRequests.shift();
+ if(!review)return {task:pendingAssignments.shift(),review:false};
+ seenReviewRequests.add(review.reviewer.requestId);
+ try{localStorage.setItem(assignmentAccount+':reviews',JSON.stringify([...seenReviewRequests]));}catch{}
+ return {task:review,review:true};
+}
 get('assignmentToastClose').onclick=()=>{
- pendingAssignments.shift();
+ acknowledgeTaskNotice();
  renderAssignmentNotice();
 };
-get('assignmentToastOpen').onclick=()=>openAssignedTask(pendingAssignments[0]?.id);
-function openAssignedTask(taskId){
+get('assignmentToastOpen').onclick=()=>{
+ const {task,review}=acknowledgeTaskNotice();
+ openAssignedTask(task?.id,review);
+};
+function openAssignedTask(taskId,review=false){
  const task=tasks.find(item=>item.id===taskId);
  pendingAssignments=pendingAssignments.filter(item=>item.id!==taskId);
  renderAssignmentNotice();
- if(!task||task.owner!==currentNickname())return;
+ if(!task||(review?task.reviewer?.id!==user?.id:task.owner!==currentNickname()))return;
  openStudioProject(task.project,'');
  openTask(null);
  const cell=get('work-content-'+task.id);
