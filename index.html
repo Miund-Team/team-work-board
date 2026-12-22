@@ -1483,7 +1483,8 @@ dialog::backdrop { background: #1a151875; }
  #board table.tasks tbody>tr>td :is(select,button){max-width:100%}
  body.chat-window .mobile-board-bar,body.chat-window .mobile-board-backdrop{display:none}
 }
-.login .install-app-button:not([hidden]){display:block;margin-inline-start:auto}
+.login .login-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.login .login-actions .install-app-button{margin:0;margin-inline-start:auto}
 @media(max-width:760px){
  body.standalone-board:not(.chat-window) .app:not([hidden]){
   display:grid;grid-template-columns:clamp(104px,32vw,174px) minmax(0,1fr);
@@ -1514,9 +1515,8 @@ dialog::backdrop { background: #1a151875; }
 <h1 id="loginHeading">미우앤디자인 설계실 업무보드</h1>
 <form id="loginForm"><label for="email">팀원 이메일</label><input class="field" type="email" id="email" autocomplete="username" required>
 <label for="password">비밀번호</label><input class="field" type="password" id="password" autocomplete="current-password" required>
-<div class="actions"><button class="btn primary" id="loginButton">로그인</button></div></form>
+<div class="actions login-actions"><button class="btn primary" id="loginButton">로그인</button><button class="btn install-app-button" type="button" data-install-app hidden>앱 설치</button></div></form>
 <p class="feedback" id="authNotice" role="status"></p>
-<button class="btn install-app-button" type="button" data-install-app hidden>앱 설치</button>
 <footer class="login-policy-links" aria-label="정책 문서"><a href="privacy.html">개인정보처리방침</a><a href="terms.html">서비스 이용약관</a></footer>
 </section>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="sidebarLogoGray" color-interpolation-filters="sRGB"><feFlood flood-color="#828485" result="tint"/><feComposite in="tint" in2="SourceAlpha" operator="in"/></filter><filter id="sidebarLogoBrown" color-interpolation-filters="sRGB"><feFlood flood-color="#986e5e" result="tint"/><feComposite in="tint" in2="SourceAlpha" operator="in"/></filter></defs></svg>
