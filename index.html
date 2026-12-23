@@ -1609,6 +1609,8 @@ dialog::backdrop { background: #1a151875; }
 .viewer-project-open{display:grid;align-content:center;gap:4px;text-align:left;border:0;background:none;padding:0 6px 0 0;color:inherit;min-width:0}
 .viewer-client-cell{display:grid;gap:4px;min-width:0;padding-inline-start:6px}
 .viewer-client-value,.viewer-client-input{display:block;width:100%;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;font-size:.82rem;overflow-wrap:anywhere}
+.viewer-client-value{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-wrap}
+.viewer-client-input{resize:none;line-height:1.4;box-sizing:border-box}
 .viewer-client-input:focus{outline:0;box-shadow:0 1px 0 var(--accent,#365d4e)}
 .viewer-client-feedback{font-size:.72rem;overflow-wrap:anywhere}
 .viewer-project-link strong{min-width:0;overflow-wrap:anywhere}
@@ -3789,21 +3791,29 @@ function renderViewerProjects(groups,focus=false){
    clientText.setAttribute('aria-label',projectName+' 발주처 수정');
    function showClientText(focus=false){
     clientText.textContent=clientName||'—';
+    clientText.title=clientName;
     clientCell.replaceChildren(clientText,clientFeedback);
     if(focus)clientText.focus();
    }
    clientText.disabled=team.clientEditingUnavailable;
    function startClientEdit(){
-    const field=el('input','','viewer-client-input');
+    const field=el('textarea','','viewer-client-input');
+    field.rows=2;
     field.value=clientName;
     field.maxLength=120;
     field.setAttribute('aria-label',projectName+' 발주처');
-    field.title='Enter 또는 다른 곳 클릭으로 저장, Esc로 취소';
+    field.title='Shift+Enter 줄바꿈 · Enter 또는 다른 곳 클릭으로 저장 · Esc 취소';
     clientFeedback.hidden=true;
     clientCell.replaceChildren(field,clientFeedback);
     async function commit(focus){
      if(field.readOnly||field.parentElement!==clientCell)return;
      const value=field.value.trim(),accountId=user?.id;
+     if(value.split('\n').length>2){
+      clientFeedback.textContent='발주처는 두 줄까지 입력할 수 있습니다.';
+      clientFeedback.hidden=false;
+      if(focus)field.focus();
+      return;
+     }
      if(value===clientName){showClientText(focus);return;}
      field.readOnly=true;
      try{
@@ -3829,7 +3839,7 @@ function renderViewerProjects(groups,focus=false){
       field.onblur=null;
       clientFeedback.hidden=true;
       showClientText(true);
-     }else if(event.key==='Enter'){
+     }else if(event.key==='Enter'&&!event.shiftKey){
       event.preventDefault();
       void commit(true);
      }
