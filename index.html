@@ -2367,12 +2367,26 @@ function editingBoard(){
  return saving||get('reviewRequest').open||get('dialog').open||get('settings').open||get('noticeDialog').open||get('suggestionDialog').open||get('resourceDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
   document.activeElement?.matches('#tasks select');
 }
+let boardRevisionCheckAvailable=true;
 async function refresh(force=false){
  if(!user||isBoardViewer()||refreshing)return;
  if(!force&&editingBoard()){pending=true;return;}
  refreshing=true;
  const accountId=user.id;
  try{
+  if(!force&&boardRevisionCheckAvailable){
+   const {data:current,error:checkError}=await client.rpc('read_work_board_revisions');
+   if(user?.id!==accountId)return;
+   if(checkError?.code==='PGRST202')boardRevisionCheckAvailable=false;
+   else {
+    if(checkError||!current)throw checkError??new Error('Board revisions unavailable');
+    if(current.revision===revision&&current.sharedRevision===sharedRevision){
+     pending=false;
+     return;
+    }
+   }
+   if(editingBoard()){pending=true;return;}
+  }
   const {data,error}=await client.rpc('read_work_board_with_shared');
   if(user?.id!==accountId)return;
   if(error||!data)throw error??new Error('Board unavailable');
@@ -2785,7 +2799,7 @@ async function init(){
   }
  }catch(error){await client.auth.signOut({scope:'local'});clearSession();get('authNotice').textContent=error.message;}
 }
-setInterval(()=>{void refresh();if(!document.hidden)void refreshSharedMenu();},4000);
+setInterval(()=>{if(!document.hidden){void refresh();void refreshSharedMenu();}},4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){void refresh();void refreshSharedMenu();}});
 function choices(key){return catalog[key];}
 function updateOptions(){
