@@ -1996,6 +1996,7 @@ dialog::backdrop { background: #1a151875; }
 </dialog>
 <dialog id="nicknameDialog" aria-labelledby="nicknameHeading">
 <form id="nicknameForm"><h2 id="nicknameHeading">내 계정</h2>
+<p class="muted" id="accountRoleCaption"></p>
 <label for="nickname">채팅에 표시할 이름</label><input class="field" id="nickname" required maxlength="30" autocomplete="nickname">
 <div class="theme-switch"><label for="themePreference">화면 테마</label><select id="themePreference" class="field"><option value="orange">기본 · 검정 / 주황</option><option value="green">숲색 / 세이지</option><option value="yellow">머스터드 / 크림</option><option value="blue">슬레이트 블루 / 아이스 블루</option><option value="black">차콜 블랙 / 실버 그레이</option><option value="christmas">크리스마스 · 딥그린 / 크림</option><option value="spring">사계절 · 봄 벚꽃</option><option value="summer">사계절 · 여름 해변</option><option value="autumn">사계절 · 가을 단풍</option><option value="winter">사계절 · 겨울 소품</option><option value="custom">커스터마이징</option></select><div class="theme-switch"><label for="logoColorPreference">사이드바 로고 색상</label><select id="logoColorPreference" class="field"><option value="white">화이트</option><option value="white-70">화이트 70%</option><option value="white-50">화이트 50%</option><option value="gray">그레이</option><option value="black">블랙</option><option value="brown">갈색</option></select></div>
 <div id="customThemeColors" class="custom-theme-colors" hidden>
@@ -2445,11 +2446,10 @@ async function logout(){
 get('logout').onclick=logout;
 get('studioLogout').onclick=logout;
 function cleanNickname(value){return typeof value==='string'?value.trim().slice(0,30):'';}
-function currentNickname(){
- const name=cleanNickname(user?.user_metadata?.board_nickname);
- return isBoardViewer()?representativeLabel(name)||'대표':name;
-}
+function currentNickname(){return cleanNickname(user?.user_metadata?.board_nickname);}
+const accountRoleNames={admin:'관리자',middle_manager:'중간관리자',member:'일반 사용자',viewer:'대표'};
 function representativeLabel(name){return name==='\uC81C\uD55C \uC870\uD68C'?'대표':name;}
+
 const chatAuthorPalette=[
  ['#e4f4eb','#70ae90'],['#e8effb','#819dcb'],['#fff2d9','#d3a457'],
  ['#f5e9f8','#b393c3'],['#fce9e6','#cf9487'],['#e1f4f5','#6aaeb2'],
@@ -2476,7 +2476,7 @@ function messageName(message){
  return cleanNickname(message.displayName)||(message.authorId===user?.id?currentNickname()||'나':'팀원');
 }
 function updateAccountLabel(){
- const name=isBoardViewer()?'대표':currentNickname()||user?.email||'내 계정';
+ const name=currentNickname()||user?.email||'내 계정';
  for(const id of ['account','studioAccount']){
   const button=get(id);
   button.textContent=name;
@@ -2486,6 +2486,7 @@ function updateAccountLabel(){
 }
 function openNicknameDialog(){
  if(!user)return;
+ get('accountRoleCaption').textContent=accountRoleNames[role]??'';
  get('issueTemporaryPassword').hidden=role!=='admin';
  get('nickname').value=currentNickname();get('nicknameError').textContent='';
  updateDesktopChatControls();
