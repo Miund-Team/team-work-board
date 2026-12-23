@@ -1589,7 +1589,7 @@ dialog::backdrop { background: #1a151875; }
 <p class="feedback" id="feedback" role="status"></p>
 </main>
 <main id="studioView" aria-labelledby="studioHeading" hidden>
-<header class="top"><div><p id="studioTeamName" class="studio-team-name"></p><h1 id="studioHeading">팀 프로젝트 현황</h1></div><div class="actions"><button class="btn account" id="studioAccount" type="button" aria-haspopup="dialog"></button><button class="btn" id="studioRoleSettings" type="button" hidden>권한 설정</button><button id="studioLogout" class="btn" type="button">로그아웃</button><button id="studioRefreshAll" class="btn" type="button" hidden>새로고침</button><button id="studioAddProject" class="btn primary" type="button" hidden>프로젝트 등록</button></div></header>
+<header class="top"><div><p id="studioTeamName" class="studio-team-name"></p><h1 id="studioHeading">팀 프로젝트 현황</h1></div><div class="actions"><button class="btn account" id="studioAccount" type="button" aria-haspopup="dialog"></button><button class="btn" id="studioRoleSettings" type="button" hidden>권한 설정</button><button id="studioLogout" class="btn" type="button">로그아웃</button><button id="studioRefreshAll" class="btn" type="button" hidden>새로고침</button><button id="representativeRegister" class="btn primary" type="button" hidden>프로젝트 등록</button><button id="studioAddProject" class="btn primary" type="button" hidden>프로젝트 등록</button></div></header>
 <p id="studioFeedback" class="feedback" role="status"></p>
 <style>
 .viewer-projects{display:grid;gap:18px}
@@ -1625,6 +1625,29 @@ dialog::backdrop { background: #1a151875; }
 .viewer-report-tasks :is(th,td){padding:8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line,#dce5dd)}
 .viewer-report-tasks td:first-child{white-space:pre-wrap;overflow-wrap:anywhere}
 .viewer-report-tasks td:not(:first-child){white-space:nowrap}
+</style>
+<style>
+.viewer-project-link.pending-manager-project,.studio-progress.pending-manager-project{background:transparent!important}
+.representative-comment{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.project-comment-thread{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,2.02fr) minmax(100px,.28fr) 4.75rem;gap:8px 14px;margin:0 0 10px;padding:6px 14px}
+.project-comment-thread>*{grid-column:1/-1}
+.project-comment-thread .project-comment-row{min-height:28px}
+.project-comment-thread .project-comment-row .btn{padding:3px 8px}
+.project-comment-thread .project-comment-form[hidden],.project-comment-thread .feedback:empty{display:none}
+.project-comment-thread .project-comment-row,.project-comment-thread .project-comment-form{padding-inline-start:12px;border-inline-start:2px solid var(--line)}
+.viewer-project-link button.viewer-project-notice,.viewer-project-link button.viewer-project-percent{background:transparent;border:0;color:inherit;font-family:inherit;cursor:pointer}
+.viewer-project-link button.viewer-project-notice{text-align:left;color:var(--muted,#536a5e)}
+.viewer-project-link button.viewer-project-percent{padding-inline-end:20px}
+.project-comment-row,.project-comment-form{display:flex;align-items:center;gap:10px}
+.project-comment-row p,.project-comment-form input{flex:1;min-width:0}
+.project-comment-author{font-size:.8rem;font-weight:700}
+.pending-project-schedule{display:flex;align-items:center;gap:8px}
+.pending-project-schedule>.viewer-project-notice{flex:1;min-width:0}
+.pending-project-schedule-edit{flex:none;font-size:.75rem}
+.project-comment-thread[hidden]{display:none}
+.viewer-project-link>.viewer-project-detail-button{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);min-width:28px;min-height:30px;padding:0 4px;border:0;background:transparent;color:var(--accent);font-size:18px}
+.viewer-project-link>.viewer-project-detail-button::before{display:none}
+.representative-project-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 </style>
 <div id="studioProjects"></div>
 </main>
@@ -1925,6 +1948,14 @@ dialog::backdrop { background: #1a151875; }
 </main>
 
 </div>
+<dialog id="representativeProjectDialog" aria-labelledby="representativeProjectTitle">
+<form id="representativeProjectForm">
+<h2 id="representativeProjectTitle">프로젝트 등록</h2>
+<label id="representativeProjectLabel" for="representativeProjectValue">프로젝트명</label>
+<textarea class="field" id="representativeProjectValue" rows="3" required></textarea>
+<p id="representativeProjectError" class="feedback" role="status"></p>
+<div class="actions"><button type="button" class="btn" id="representativeProjectCancel">취소</button><button class="btn primary" type="submit">저장</button></div>
+</form></dialog>
 <dialog id="quickProjectDialog" aria-labelledby="quickProjectHeading">
 <form id="quickProjectForm">
 <h2 id="quickProjectHeading">프로젝트 등록</h2>
@@ -2413,6 +2444,7 @@ function clearSession(){
  get('permissionPreviewRules').textContent='';
  configuredPermissions={};permissionActor=null;permissionRevision=-1;
  viewerProjectSelection=null;
+ expandedProjectComments=null;
  closeMobileBoardMenu(false);
  loadPersonalTheme(null);
  projectActivitySeen=null;
@@ -2432,7 +2464,7 @@ function clearSession(){
  get('boardView').hidden=false;get('lawView').hidden=true;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  resetPersonalCalendar();get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings','nicknameDialog','assignmentSettingsDialog','temporaryPasswordDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog','assignmentSettingsDialog','temporaryPasswordDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog','representativeProjectDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -3469,6 +3501,160 @@ function viewerOrderedOwners(owners,order=[]){
  return [...owners].filter(name=>ranks.has(name?.trim()))
   .sort((a,b)=>ranks.get(a.trim())-ranks.get(b.trim()));
 }
+const projectOverviewAction=(action,payload={})=>client.rpc('manage_representative_projects',{action,payload});
+let representativeProjectContext=null;
+let expandedProjectComments=null;
+const canCommentAsRepresentative=()=>isBoardViewer()&&permissionAllowed('studioAll','representativeComment');
+const canRegisterAsRepresentative=()=>isBoardViewer()&&permissionAllowed('studioAll','representativeRegister');
+const isOverviewManager=()=>['admin','middle_manager'].includes(role);
+function openRepresentativeProjectForm(action,name='',teamId=0){
+ if(action==='register'?!canRegisterAsRepresentative():!canCommentAsRepresentative())return;
+ representativeProjectContext={action,name,teamId};
+ const registering=action==='register';
+ get('representativeProjectTitle').textContent=registering?'프로젝트 등록':name+' · 대표 코멘트';
+ get('representativeProjectLabel').textContent=registering?'프로젝트명':'코멘트';
+ const field=get('representativeProjectValue');
+ field.value='';
+ field.rows=registering?1:3;
+ field.maxLength=registering?70:1000;
+ field.required=true;
+ get('representativeProjectError').textContent='';
+ get('representativeProjectDialog').showModal();
+ field.focus();
+}
+get('representativeRegister').onclick=()=>openRepresentativeProjectForm('register');
+get('representativeProjectCancel').onclick=()=>get('representativeProjectDialog').close();
+let representativeProjectSaving=false;
+get('representativeProjectForm').onsubmit=async event=>{
+ event.preventDefault();
+ const context=representativeProjectContext,value=get('representativeProjectValue').value.trim();
+ if(!context||!user||(!value&&context.action!=='schedule')||representativeProjectSaving)return;
+ const allowed=context.action==='register'?canRegisterAsRepresentative():context.action==='schedule'?
+  isBoardViewer()&&permissionAllowed('studioAll','representativeSchedule'):canCommentAsRepresentative();
+ if(!allowed)return;
+ const account=user.id;
+ representativeProjectSaving=true;
+ try{
+  const args=context.action==='register'?{name:value}:{...context,text:value};
+  const result=await projectOverviewAction(context.action,args);
+  if(user?.id!==account)return;
+  if(result.error){
+   get('representativeProjectError').textContent=context.action==='register'?'프로젝트를 등록하지 못했습니다. 같은 이름의 프로젝트가 있는지 확인해 주세요.':context.action==='schedule'?'일정을 저장하지 못했습니다. 이미 팀에 배정됐는지 확인해 주세요.':'코멘트를 저장하지 못했습니다.';
+   return;
+  }
+  get('representativeProjectDialog').close();
+  await renderAllTeams();
+ }finally{representativeProjectSaving=false;}
+};
+function renderRepresentativeComments(group,name){
+ const panel=el('section','','viewer-report-tasks');
+ panel.append(el('h3','팀 배정')); if(group.teamId===0&&isOverviewManager()){
+  const actions=el('div','','representative-project-actions');
+  const feedback=el('span','','feedback');
+  feedback.setAttribute('role','status');
+  for(const target of (role==='admin'?[1,2]:[teamId]).filter(id=>[1,2].includes(id))){
+   actions.append(button('설계 '+target+'팀 배정',async()=>{
+    if(!user||!isOverviewManager())return;
+    const account=user.id;
+    for(const item of actions.querySelectorAll('button'))item.disabled=true;
+    const result=await projectOverviewAction('assign',{name,target});
+    if(user?.id!==account)return;
+    if(result.error){
+     feedback.textContent='배정하지 못했습니다. 같은 이름의 프로젝트가 있는지 확인해 주세요.';
+     for(const item of actions.querySelectorAll('button'))item.disabled=false;
+     return;
+    }
+    viewerProjectSelection={teamId:target,name};
+    try{await refresh(true);}catch{}
+    await renderAllTeams();
+   },'btn'));
+  }
+  actions.append(feedback);
+  panel.append(actions);
+ }
+ return panel;
+}
+function renderProjectCommentThread(group,name){
+ const comments=(group.representativeComments??[]).filter(comment=>comment.name===name&&(!isBoardViewer()||comment.awaitingConfirmation));
+ const writable=canCommentAsRepresentative();
+ if(!comments.length&&!writable)return null;
+ const thread=el('section','','project-comment-thread');
+ thread.setAttribute('aria-label',name+' 대표 코멘트');
+ const feedback=el('div','','feedback');
+ feedback.setAttribute('role','status');
+ for(const comment of comments){
+  const row=el('div','','project-comment-row');
+  if(!isBoardViewer())row.append(el('span',comment.author,'project-comment-author'));
+  row.append(el('p',comment.text,'representative-comment'));
+  if(isBoardViewer()&&comment.awaitingConfirmation)row.append(el('span','미확인','muted'));
+  if(isBoardViewer()&&comment.canDelete){
+   row.append(button('삭제',async()=>{
+    const account=user?.id;
+    if(!account||!canCommentAsRepresentative()||!window.confirm('이 코멘트를 삭제할까요?'))return;
+    const {error}=await projectOverviewAction('delete',{name,teamId:group.teamId,commentId:comment.id});
+    if(user?.id!==account)return;
+    if(error){feedback.textContent='코멘트를 삭제하지 못했습니다.';return;}
+    await renderAllTeams();
+   },'btn'));
+  }
+  if(isBoardViewer()&&comment.confirmedNames?.length){
+   row.append(el('span',comment.confirmedNames.join(', ')+' 확인 완료','muted'));
+  }
+  if(isOverviewManager()){
+   const confirm=button('확인',async()=>{
+    const account=user?.id;
+    if(!account||!isOverviewManager())return;
+    confirm.disabled=true;
+    const {error}=await projectOverviewAction('confirm',{name,teamId:group.teamId,commentId:comment.id});
+    if(user?.id!==account)return;
+    if(error){feedback.textContent='확인 처리하지 못했습니다.';confirm.disabled=false;return;}
+    group.representativeComments=group.representativeComments.filter(item=>item.id!==comment.id);
+    row.remove();
+    if(!group.representativeComments.some(item=>item.name===name))thread.remove();
+   },'btn');
+   confirm.setAttribute('aria-label',name+' 코멘트 확인 및 숨기기');
+   row.append(confirm);
+  }
+  thread.append(row);
+ }
+ if(writable){
+  const form=el('form','','project-comment-form');
+  const field=el('input','','field');
+  field.maxLength=1000;
+  field.required=true;
+  field.placeholder='코멘트 남기기';
+  field.setAttribute('aria-label',name+' 코멘트');
+  field.title='Enter로 등록';
+  form.append(field);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   const account=user?.id,text=field.value.trim();
+   if(!account||!canCommentAsRepresentative()||!text||field.readOnly)return;
+   field.readOnly=true;
+   const {error}=await projectOverviewAction('comment',{name,teamId:group.teamId,text});
+   if(user?.id!==account)return;
+   if(error){feedback.textContent='코멘트를 저장하지 못했습니다.';field.readOnly=false;return;}
+   await renderAllTeams();
+  };
+  thread.append(form);
+ }
+ thread.append(feedback);
+ return thread;
+}
+function editPendingProjectSchedule(group,name){
+ if(!isBoardViewer()||group.teamId!==0||!permissionAllowed('studioAll','representativeSchedule'))return;
+ const dialog=get('representativeProjectDialog'),field=get('representativeProjectValue');
+ representativeProjectContext={action:'schedule',name,teamId:0};
+ get('representativeProjectTitle').textContent=name+' · 전체 일정';
+ get('representativeProjectLabel').textContent='전체 일정';
+ get('representativeProjectError').textContent='';
+ field.value=group.projectNotices?.[name]??'';
+ field.rows=4;
+ field.maxLength=2000;
+ field.required=false;
+ dialog.showModal();
+ field.focus();
+}
 function renderViewerProjects(groups,focus=false){
  const root=get('studioProjects');
  const group=groups.find(item=>item.teamId===viewerProjectSelection?.teamId);
@@ -3486,6 +3672,7 @@ function renderViewerProjects(groups,focus=false){
    const previous=viewerProjectSelection;
    viewerProjectSelection=null;
    renderViewerProjects(groups);
+   
    [...root.querySelectorAll('.viewer-project-open')].find(item=>item.dataset.projectKey===progressKey(previous.teamId,previous.name))?.focus();
   },'btn primary');
   toolbar.append(back);
@@ -3516,7 +3703,10 @@ function renderViewerProjects(groups,focus=false){
    wrap.append(table);
    taskPanel.append(wrap);
   }else taskPanel.append(el('p','미완료 업무가 없습니다.','muted'));
-  report.append(toolbar,card,taskPanel);
+  if(group.teamId===0&&isOverviewManager())card.classList.add('pending-manager-project');
+  report.append(toolbar,card);
+  if(group.teamId===0&&isOverviewManager())report.append(renderRepresentativeComments(group,name));
+  report.append(taskPanel);
   root.replaceChildren(report);
   if(focus)heading.focus();
   return;
@@ -3537,17 +3727,58 @@ function renderViewerProjects(groups,focus=false){
     renderViewerProjects(groups,true);
    };
    const row=el('div','','viewer-project-link');
-   const open=button('',openReport,'viewer-project-open');
-   row.onclick=event=>{if(!event.target.closest('button,.viewer-client-cell'))openReport();};
+   if(team.teamId===0&&isOverviewManager())row.classList.add('pending-manager-project');
+   const thread=renderProjectCommentThread(team,projectName);
+   const representative=isBoardViewer();
+   const awaiting=representative&&team.representativeComments?.some(item=>item.name===projectName&&item.awaitingConfirmation);
+   const collapsible=Boolean(thread&&representative&&canCommentAsRepresentative());
+   const open=representative&&!collapsible?el('div','','viewer-project-open'):button('',collapsible?toggleComments:openReport,'viewer-project-open');
+   if(!representative)row.onclick=event=>{if(!event.target.closest('button,.viewer-client-cell'))openReport();};
    open.dataset.projectKey=key;
-   const arrow=el('span','›','viewer-project-arrow');
-   arrow.setAttribute('aria-hidden','true');
+   const arrow=button('›',openReport,'viewer-project-detail-button');
+   arrow.setAttribute('aria-label',projectName+' 프로젝트 사항 열기');
+   function toggleComments(){
+    if(!thread.isConnected){openReport();return;}
+    const expanded=expandedProjectComments!==key;
+    expandedProjectComments=expanded?key:null;
+    for(const trigger of rows.querySelectorAll('[aria-controls^="project-comments-"]')){
+     const panel=document.getElementById(trigger.getAttribute('aria-controls'));
+     const visible=trigger===open&&expanded;
+     trigger.setAttribute('aria-expanded',String(visible));
+     if(panel){
+      panel.hidden=!visible&&panel.dataset.awaiting!=='true';
+      const input=panel.querySelector('.project-comment-form');
+      if(input)input.hidden=!visible;
+     }
+    }
+   }
+   if(collapsible){
+    thread.id='project-comments-'+encodeURIComponent(key);
+    const expanded=expandedProjectComments===key;
+    thread.dataset.awaiting=String(Boolean(awaiting));
+    thread.hidden=!expanded&&!awaiting;
+    const input=thread.querySelector('.project-comment-form');
+    if(input)input.hidden=!expanded;
+    open.setAttribute('aria-controls',thread.id);
+    open.setAttribute('aria-expanded',String(expanded));
+   }
    const title=el('span','','viewer-project-name');
    title.append(el('strong',projectName));
+   if(team.teamId===0)title.append(el('span','팀 미배정','viewer-project-owners'));
    const owners=viewerOrderedOwners(new Set(projectTasks.map(task=>task.owner?.trim()).filter(Boolean)),team.ownerOrder);
    if(owners.length)title.append(el('span','담당자 · '+owners.join(', '),'viewer-project-owners'));
-   const notice=el('span',team.projectNotices?.[projectName]?.trim()||'','viewer-project-notice');
-   const progress=el('span',percent==null?'확인필요':percent+'%','viewer-project-percent');
+   const schedule=team.projectNotices?.[projectName]?.trim()||'';
+   const notice=collapsible?button(schedule,toggleComments,'viewer-project-notice'):el('span',schedule,'viewer-project-notice');
+   if(collapsible)notice.setAttribute('aria-label',projectName+' 전체 일정 · 코멘트 펼치기'+(schedule?' · '+schedule:''));
+   if(representative&&team.teamId===0&&permissionAllowed('studioAll','representativeSchedule')){
+    const editSchedule=button(schedule?'일정 수정':'일정 작성',()=>editPendingProjectSchedule(team,projectName),'btn pending-project-schedule-edit');
+    const scheduleCell=el('div','','viewer-project-notice pending-project-schedule');
+    scheduleCell.append(notice,editSchedule);
+    notice.pendingScheduleCell=scheduleCell;
+   }
+   const progress=button(percent==null?'확인필요':percent+'%',openReport,'viewer-project-percent');
+   progress.setAttribute('aria-label',projectName+' 프로젝트 사항 열기 · '+progress.textContent);
+   if(representative)progress.style.paddingInlineEnd='0';
    if(percent==null)progress.style.fontSize='.75rem';
    const clientCell=el('div','','viewer-client-cell');
    const clientFeedback=el('span','','viewer-client-feedback');
@@ -3556,12 +3787,12 @@ function renderViewerProjects(groups,focus=false){
    let clientName=team.projectClients?.[projectName]??'';
    const clientText=button(clientName||'—',startClientEdit,'viewer-client-value');
    clientText.setAttribute('aria-label',projectName+' 발주처 수정');
-   clientText.disabled=team.clientEditingUnavailable;
    function showClientText(focus=false){
     clientText.textContent=clientName||'—';
     clientCell.replaceChildren(clientText,clientFeedback);
     if(focus)clientText.focus();
    }
+   clientText.disabled=team.clientEditingUnavailable;
    function startClientEdit(){
     const field=el('input','','viewer-client-input');
     field.value=clientName;
@@ -3576,7 +3807,7 @@ function renderViewerProjects(groups,focus=false){
      if(value===clientName){showClientText(focus);return;}
      field.readOnly=true;
      try{
-      const {data,error}=await client.rpc('set_work_board_project_client',{project_team:team.teamId,project_name:projectName,client_name:value});
+      const {data,error}=await (team.teamId===0?projectOverviewAction('client',{teamId:0,name:projectName,text:value}):client.rpc('set_work_board_project_client',{project_team:team.teamId,project_name:projectName,client_name:value}));
       if(user?.id!==accountId)return;
       if(error)throw error;
       team.projectClients=Object.assign(Object.create(null),team.projectClients??{});
@@ -3609,8 +3840,10 @@ function renderViewerProjects(groups,focus=false){
    }
    showClientText();
    open.append(title);
-   row.append(open,notice,clientCell,progress,arrow);
+   row.append(open,notice.pendingScheduleCell??notice,clientCell,progress);
+   if(!representative)row.append(arrow);
    rows.append(row);
+   if(thread)rows.append(thread);
   }
  }
  list.append(groups.some(team=>team.projects.length)?rows:el('p','등록된 프로젝트가 없습니다.','muted'));
@@ -3632,6 +3865,7 @@ function renderStudioGroups(groups,all){
 function renderStudio(){
  get('studioHeading').textContent='팀 프로젝트 현황';
  get('studioTeamName').textContent=teamName;
+ get('representativeRegister').hidden=true;
  get('studioAddProject').hidden=!role;
  get('studioRefreshAll').hidden=true;
  renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks,projectNotices}],false);
@@ -3642,17 +3876,19 @@ async function renderAllTeams(){
  get('studioHeading').textContent='전체 프로젝트 현황';
  get('studioTeamName').textContent='';
  get('studioAddProject').hidden=true;
+ get('representativeRegister').hidden=!canRegisterAsRepresentative();
  get('studioRefreshAll').hidden=false;
  get('studioProjects').replaceChildren();
  const feedback=get('studioFeedback');
  feedback.textContent='프로젝트 현황 불러오는 중…';
  try{
   const viewer=isBoardViewer();
-  const [overview,progress,clients,leaveOrder]=await Promise.all([
+  const [overview,progress,clients,leaveOrder,representative]=await Promise.all([
    viewer?readViewer('overview'):client.rpc('read_team_project_overview'),
    viewer?null:client.rpc('read_project_progress'),
    client.rpc('read_work_board_project_clients'),
-   viewer?client.rpc('read_work_board_viewer_owner_order'):null
+   viewer?client.rpc('read_work_board_viewer_owner_order'):null,
+   projectOverviewAction('read')
   ]);
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
   const data=viewer?overview.data?.groups:overview.data;
@@ -3664,17 +3900,40 @@ async function renderAllTeams(){
    ?leaveOrder?.data??[]
    :activeLeavePeople(leaveData.allowances,year).map(row=>row.person);
 
+  const representativeData=representative.error?{records:[],comments:[]}:representative.data;
+  representativeOverviewSnapshot=JSON.stringify(representativeData);
   const ordered=[...data].sort((a,b)=>Number(a.teamId)-Number(b.teamId)).map(group=>({
-   ...group,ownerOrder,clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
+   ...group,ownerOrder,representativeComments:representativeData.comments.filter(item=>item.teamId===group.teamId),clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
     .filter(item=>item.teamId===group.teamId).map(item=>[item.project,item.client]))
   }));
+  const pending=representativeData.records;
+  if(pending.length)ordered.unshift({
+   teamId:0,teamName:'팀 미배정',tasks:[],projects:pending.map(row=>row.name),statuses:data[0]?.statuses??[],ownerOrder,
+   projectNotices:Object.fromEntries(pending.map(row=>[row.name,row.schedule])),
+   projectClients:Object.fromEntries(pending.map(row=>[row.name,row.client])),
+   representativeComments:representativeData.comments.filter(item=>item.teamId===0)
+  });
   renderViewerProjects(ordered);
-  feedback.textContent=clients.error?'발주처 정보를 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.':'';
+  feedback.textContent=representative.error?'대표 프로젝트 및 코멘트 정보를 불러오지 못했습니다.':clients.error?'발주처 정보를 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.':'';
  }catch(error){
   if(request===overviewRequest&&canReadAllTeams()&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
  }
 }
 get('studioRefreshAll').onclick=()=>void renderAllTeams();
+let representativeOverviewSnapshot='', representativeOverviewChecking=false;
+setInterval(async()=>{
+ if(!user||activePage!=='studioAll'||document.hidden||representativeOverviewChecking||viewerProjectSelection||
+    !permissionAllowed('studioAll','read')||get('representativeProjectDialog').open||
+    get('studioProjects').querySelector('.viewer-client-input, .project-comment-form:focus-within'))return;
+ representativeOverviewChecking=true;
+ const account=user.id,request=overviewRequest;
+ try{
+  const {data,error}=await projectOverviewAction('read');
+  if(!error&&user?.id===account&&request===overviewRequest&&activePage==='studioAll'&&!viewerProjectSelection&&
+     !get('representativeProjectDialog').open&&!get('studioProjects').querySelector('.viewer-client-input, .project-comment-form:focus-within')&&
+     JSON.stringify(data)!==representativeOverviewSnapshot)await renderAllTeams();
+ }finally{representativeOverviewChecking=false;}
+},5000);
 let studioProgressValues=new Map();
 const progressKey=(id,name)=>JSON.stringify([id,name]);
 function applyStudioProgress(rows){
@@ -6460,7 +6719,7 @@ const permissionBoards=[
   ['register','프로젝트 등록',boardMemberRoles,'#studioAddProject, #quickProjectForm'],
   ['progress','진행률 설정',boardManagerRoles,'.studio-progress button[aria-label$=" 진행률 설정"]'],
  ]],
- ['studioAll','전체 프로젝트 현황',reportRoles,[['client','발주처 수정',reportRoles,'.viewer-client-value, .viewer-client-input']]],
+ ['studioAll','전체 프로젝트 현황',reportRoles,[['client','발주처 수정',reportRoles,'.viewer-client-value, .viewer-client-input'],['representativeRegister','대표 프로젝트 등록',['viewer'],'#representativeRegister'],['representativeComment','대표 코멘트 등록',['viewer'],'.project-comment-form'],['representativeSchedule','미배정 프로젝트 전체 일정 수정',['viewer'],'.pending-project-schedule-edit']]],
  ['teamChat','익명 채팅방',boardMemberRoles,[
   ['write','메시지 작성',boardMemberRoles,'#teamChatForm'],
   ['reset','대화 기록 초기화',administrator,'#teamChatReset'],
@@ -6490,7 +6749,7 @@ const permissionBoards=[
  ['serverIndex','SD4.INDEX',previewRoles,[]],
 ];
 let configuredPermissions={};
-let permissionDefaults={"admin":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":true},"leave":{"read":true,"add":true,"allowance":true,"import":true},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":true},"bingo":{"read":true,"play":true,"chat":true,"reset":true},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"middle_manager":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"member":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":false},"studio":{"read":true,"register":true,"progress":false},"studioAll":{"read":false,"client":false},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"viewer":{"projects":{"read":false,"add":false,"edit":false,"delete":false,"notice":false,"chat":false,"settings":false},"studio":{"read":false,"register":false,"progress":false},"studioAll":{"read":true,"client":true},"teamChat":{"read":false,"write":false,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":false,"write":false},"resources":{"read":false,"write":false},"vendors":{"read":true,"write":false},"calendar":{"read":false,"connect":false},"racing":{"read":false,"play":false,"chat":false,"reset":false},"bingo":{"read":false,"play":false,"chat":false,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}}};
+let permissionDefaults={"admin":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":true},"leave":{"read":true,"add":true,"allowance":true,"import":true},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":true},"bingo":{"read":true,"play":true,"chat":true,"reset":true},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"middle_manager":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"member":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":false},"studio":{"read":true,"register":true,"progress":false},"studioAll":{"read":false,"client":false},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"viewer":{"projects":{"read":false,"add":false,"edit":false,"delete":false,"notice":false,"chat":false,"settings":false},"studio":{"read":false,"register":false,"progress":false},"studioAll":{"read":true,"client":true,"representativeRegister":true,"representativeComment":true,"representativeSchedule":true},"teamChat":{"read":false,"write":false,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":false,"write":false},"resources":{"read":false,"write":false},"vendors":{"read":true,"write":false},"calendar":{"read":false,"connect":false},"racing":{"read":false,"play":false,"chat":false,"reset":false},"bingo":{"read":false,"play":false,"chat":false,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}}};
 let permissionRevision=-1;
 let permissionActor=null;
 async function loadOperatingPermissions(accountId){
