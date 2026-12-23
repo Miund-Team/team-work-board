@@ -2445,7 +2445,11 @@ async function logout(){
 get('logout').onclick=logout;
 get('studioLogout').onclick=logout;
 function cleanNickname(value){return typeof value==='string'?value.trim().slice(0,30):'';}
-function currentNickname(){return cleanNickname(user?.user_metadata?.board_nickname);}
+function currentNickname(){
+ const name=cleanNickname(user?.user_metadata?.board_nickname);
+ return isBoardViewer()?representativeLabel(name)||'대표':name;
+}
+function representativeLabel(name){return name==='\uC81C\uD55C \uC870\uD68C'?'대표':name;}
 const chatAuthorPalette=[
  ['#e4f4eb','#70ae90'],['#e8effb','#819dcb'],['#fff2d9','#d3a457'],
  ['#f5e9f8','#b393c3'],['#fce9e6','#cf9487'],['#e1f4f5','#6aaeb2'],
@@ -2472,7 +2476,7 @@ function messageName(message){
  return cleanNickname(message.displayName)||(message.authorId===user?.id?currentNickname()||'나':'팀원');
 }
 function updateAccountLabel(){
- const name=currentNickname()||user?.email||'내 계정';
+ const name=isBoardViewer()?'대표':currentNickname()||user?.email||'내 계정';
  for(const id of ['account','studioAccount']){
   const button=get(id);
   button.textContent=name;
@@ -2539,7 +2543,10 @@ get('issueTemporaryPassword').onclick=async()=>{
   const {data,error}=await temporaryPasswordCall({action:'list'});
   if(error)throw error;
   if(user?.id!==actor||!dialog.open)return;
-  for(const account of data.accounts)select.append(option(account.id,account.name?account.name+' · '+account.email:account.email));
+  for(const account of data.accounts){
+   const name=representativeLabel(account.name);
+   select.append(option(account.id,name?name+' · '+account.email:account.email));
+  }
   get('temporaryPasswordFeedback').textContent=data.accounts.length?'':'발급할 수 있는 계정이 없습니다.';
  }catch{
   get('temporaryPasswordFeedback').textContent='계정 목록을 불러오지 못했습니다.';
@@ -6174,7 +6181,7 @@ async function loadVendors(){
  feedback.textContent='';
 }
 async function mutateVendor(entry,values){
- if(isBoardViewer())throw Error('조회 전용 계정입니다.');
+ if(isBoardViewer())throw Error('대표 계정은 업체 연락처를 조회할 수 있습니다.');
  let query=client.from('work_board_vendor_contacts');
  if(entry){
   query=values?query.update({...values,revision:entry.revision+1}):query.delete();
