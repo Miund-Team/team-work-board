@@ -2799,7 +2799,8 @@ async function init(){
   }
  }catch(error){await client.auth.signOut({scope:'local'});clearSession();get('authNotice').textContent=error.message;}
 }
-setInterval(()=>{if(!document.hidden){void refresh();void refreshSharedMenu();}},4000);
+setInterval(()=>{if(!document.hidden)void refresh();},4000);
+setInterval(()=>{if(!document.hidden)void refreshSharedMenu();},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){void refresh();void refreshSharedMenu();}});
 function choices(key){return catalog[key];}
 function updateOptions(){
@@ -3912,7 +3913,7 @@ function renderStudio(){
  get('studioRefreshAll').hidden=true;
  renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks,projectNotices}],false);
 }
-async function renderAllTeams(){
+async function renderAllTeams(knownRevision=null){
  if(!canReadAllTeams()||!permissionAllowed('studioAll','read')||activePage!=='studioAll')return;
  const request=++overviewRequest;
  get('studioHeading').textContent='전체 프로젝트 현황';
@@ -3925,6 +3926,9 @@ async function renderAllTeams(){
  feedback.textContent='프로젝트 현황 불러오는 중…';
  try{
   const viewer=isBoardViewer();
+  const revisionCheck=knownRevision===null?await client.rpc('read_representative_overview_revision'):null;
+  if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
+  const overviewRevision=knownRevision??revisionCheck?.data??null;
   const [overview,progress,clients,leaveOrder,representative]=await Promise.all([
    viewer?readViewer('overview'):client.rpc('read_team_project_overview'),
    viewer?null:client.rpc('read_project_progress'),
@@ -3943,7 +3947,7 @@ async function renderAllTeams(){
    :activeLeavePeople(leaveData.allowances,year).map(row=>row.person);
 
   const representativeData=representative.error?{records:[],comments:[]}:representative.data;
-  representativeOverviewSnapshot=JSON.stringify(representativeData);
+  representativeOverviewRevision=representative.error?null:overviewRevision;
   const ordered=[...data].sort((a,b)=>Number(a.teamId)-Number(b.teamId)).map(group=>({
    ...group,ownerOrder,representativeComments:representativeData.comments.filter(item=>item.teamId===group.teamId),clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
     .filter(item=>item.teamId===group.teamId).map(item=>[item.project,item.client]))
@@ -3962,7 +3966,7 @@ async function renderAllTeams(){
  }
 }
 get('studioRefreshAll').onclick=()=>void renderAllTeams();
-let representativeOverviewSnapshot='', representativeOverviewChecking=false;
+let representativeOverviewRevision=null, representativeOverviewChecking=false;
 setInterval(async()=>{
  if(!user||activePage!=='studioAll'||document.hidden||representativeOverviewChecking||viewerProjectSelection||
     !permissionAllowed('studioAll','read')||get('representativeProjectDialog').open||
@@ -3970,10 +3974,10 @@ setInterval(async()=>{
  representativeOverviewChecking=true;
  const account=user.id,request=overviewRequest;
  try{
-  const {data,error}=await projectOverviewAction('read');
-  if(!error&&user?.id===account&&request===overviewRequest&&activePage==='studioAll'&&!viewerProjectSelection&&
+  const {data,error}=await client.rpc('read_representative_overview_revision');
+  if(!error&&data!==null&&user?.id===account&&request===overviewRequest&&activePage==='studioAll'&&!viewerProjectSelection&&
      !get('representativeProjectDialog').open&&!get('studioProjects').querySelector('.viewer-client-input, .project-comment-form:focus-within')&&
-     JSON.stringify(data)!==representativeOverviewSnapshot)await renderAllTeams();
+     data!==representativeOverviewRevision)await renderAllTeams(data);
  }finally{representativeOverviewChecking=false;}
 },5000);
 let studioProgressValues=new Map();
@@ -5590,7 +5594,8 @@ get('teamChatForm').onsubmit=async event=>{
  }finally{teamChatBusy=false;}
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user&&!chatWindowTask)void refreshTeamChat();});
-setInterval(()=>{if(!document.hidden&&user&&!chatWindowTask)void refreshTeamChat();},5000);
+setInterval(()=>{if(!document.hidden&&user&&!chatWindowTask&&activePage==='teamChat')void refreshTeamChat();},5000);
+setInterval(()=>{if(!document.hidden&&user&&!chatWindowTask&&activePage!=='teamChat')void refreshTeamChat();},30000);
 
 const serverIndexPageSize=40;
 let serverIndexLimit=serverIndexPageSize;
