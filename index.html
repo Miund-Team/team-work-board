@@ -3677,6 +3677,24 @@ function renderViewerProjects(groups,focus=false){
    
    [...root.querySelectorAll('.viewer-project-open')].find(item=>item.dataset.projectKey===progressKey(previous.teamId,previous.name))?.focus();
   },'btn primary');
+  if(group.teamId===0&&canRegisterAsRepresentative()){
+   const remove=button('프로젝트 삭제',async()=>{
+    const account=user?.id;
+    if(!account||!canRegisterAsRepresentative()||remove.disabled||
+       !window.confirm(name+' 프로젝트를 삭제할까요? 저장된 일정, 발주처, 코멘트도 함께 삭제됩니다.'))return;
+    remove.disabled=true;
+    const {error}=await projectOverviewAction('remove_pending',{name,teamId:0});
+    if(user?.id!==account)return;
+    if(error){
+     get('studioFeedback').textContent='삭제하지 못했습니다. 이미 팀에 배정됐는지 확인해 주세요.';
+     remove.disabled=false;
+     return;
+    }
+    viewerProjectSelection=null;
+    await renderAllTeams();
+   },'btn danger');
+   toolbar.append(remove);
+  }
   toolbar.append(back);
   const card=studioProjectCard(name,tasks,date,false,percent,group.projectNotices?.[name],group.statuses,undefined,group.ownerOrder);
   const heading=card.querySelector('h2');
