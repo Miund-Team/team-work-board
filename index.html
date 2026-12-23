@@ -1642,7 +1642,7 @@ dialog::backdrop { background: #1a151875; }
 <main id="leaveView" hidden>
 <header class="top"><h1>연차계획</h1></header>
 <div class="leave-tools"><div><label for="leaveYear">연도</label><select class="field" id="leaveYear"></select></div><button class="btn" id="allowanceOpen" type="button">보유 연차 설정</button><button class="btn primary" id="leaveAdd" type="button">연차·반차 등록</button><button class="btn" id="leaveImport" type="button" hidden>구글 연차 가져오기</button></div>
-<section class="leave-section"><h2>연차 현황</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">보유 연차</th><th scope="col">사용 연차</th><th scope="col">잔여 연차</th><th scope="col">오늘 근무 상태</th><th scope="col" id="leaveOrderHeading" hidden>관리</th></tr></thead><tbody id="leaveTotals"></tbody></table></div></section>
+<p id="viewerLeaveFeedback" class="feedback" role="status"></p><section class="leave-section"><h2>연차 현황</h2><div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">보유 연차</th><th scope="col">사용 연차</th><th scope="col">잔여 연차</th><th scope="col">오늘 근무 상태</th><th scope="col" id="leaveOrderHeading" hidden>관리</th></tr></thead><tbody id="leaveTotals"></tbody></table></div></section>
 <section class="leave-section"><h2>연차·반차 내역</h2>
 <div class="leave-search"><div><label for="leaveSearch">내역 검색</label><input class="field" id="leaveSearch" type="search" placeholder="담당자, 날짜, 휴가 구분, 제출 상태"></div><button class="btn" id="leaveSearchReset" type="button">초기화</button></div>
 <div class="table-wrap"><table class="leave-table"><thead><tr><th scope="col">담당자</th><th scope="col">시작일</th><th scope="col">종료일</th><th scope="col">구분</th><th scope="col">일수</th><th scope="col">휴가원</th><th scope="col">편집</th></tr></thead><tbody id="leaveEntries"></tbody></table></div></section>
@@ -2027,7 +2027,7 @@ dialog::backdrop { background: #1a151875; }
  <form id="permissionForm">
   <h2 id="permissionDialogTitle">권한 설정</h2>
  <nav class="actions" aria-label="권한 설정 메뉴"><button class="btn" id="openAccountAssignments" type="button">계정 배정</button><button class="btn primary" type="button" aria-current="page">게시판별 권한</button></nav>
-  <p class="muted">모든 칸을 선택할 수 있습니다. 기존 역할에서 제공하지 않는 기능도 설정값을 저장할 수 있으며, 실제 사용에는 해당 기능의 지원이 필요합니다.</p>
+  <p class="muted">기존 역할에서 사용할 수 있는 권한을 켜거나 끌 수 있습니다. — 표시는 해당 역할에서 사용할 수 없는 기능입니다.</p>
   <div class="table-wrap"><table class="permission-preview-table">
    <thead><tr><th scope="col">게시판 / 기능</th><th scope="col">관리자</th><th scope="col">중간관리자</th><th scope="col">일반 사용자</th><th scope="col">대표</th></tr></thead>
    <tbody id="permissionRows"></tbody>
@@ -2216,7 +2216,7 @@ let readCounts={};
 let statusColors={};
 let projectNotices={},projectMemos={};
 let sidebarOrder=[],suggestions=[],resources=[],activePage='projects',boardAlerts={};
-const viewerPages=['studioAll','vendors','childcareLaw','childcare','tools','serverIndex'];
+const viewerPages=['studioAll','leave','vendors','childcareLaw','childcare','tools','serverIndex'];
 const isBoardViewer=()=>role==='viewer';
 const canReadAllTeams=()=>isBoardViewer()||role==='admin'||role==='middle_manager';
 const readViewer=section=>client.rpc('read_work_board_limited_view',{section});
@@ -2963,7 +2963,10 @@ function showPage(page){
  if(page==='bingo'){renderBingo();void refreshBingo();}
  get('toolsView').hidden=page!=='tools';
  get('childcareView').hidden=page!=='childcare';
- if(page==='leave')renderLeave();
+ if(page==='leave'){
+  if(isBoardViewer())void loadViewerLeave();
+  else{get('leaveAdd').disabled=false;get('allowanceOpen').disabled=false;renderLeave();}
+ }
  if(page==='suggestions')renderSuggestions();
  if(page==='resources')renderResources();
  if(page==='racing'){renderRacing();void refreshRacing();}
@@ -4328,6 +4331,44 @@ function isUpcomingPlannedLeave(record,today,through){
 }
 function countsAgainstAnnualLeave(record){return !nonAnnualLeaveTypes.includes(record.type)&&record.status==='제출완료';}
 function isHalfDayLeave(type){return type==='오전반차'||type==='오후반차';}
+async function loadViewerLeave(){
+ const accountId=user?.id;
+ if(!accountId||!isBoardViewer()||!permissionAllowed('leave','read'))return;
+ const status=get('viewerLeaveFeedback');
+ get('leaveAdd').disabled=true;
+ get('allowanceOpen').disabled=true;
+ status.textContent='연차 현황을 불러오는 중…';
+ try{
+  const {data,error}=await client.rpc('read_work_board_viewer_leave');
+  if(user?.id!==accountId||!isBoardViewer()||activePage!=='leave')return;
+  if(error||!Array.isArray(data?.leaveData?.allowances)||!Array.isArray(data?.leaveData?.entries))throw Error('LEAVE_DATA_UNAVAILABLE');
+  leavePerson=data.person;
+  leaveData=data.leaveData;
+  setLeaveYears();
+  renderLeave();
+  get('leaveAdd').disabled=!permissionAllowed('leave','add');
+  get('allowanceOpen').disabled=!permissionAllowed('leave','allowance');
+  status.textContent='';
+ }catch{
+  if(user?.id===accountId&&activePage==='leave')status.textContent='연차 현황을 불러오지 못했습니다.';
+ }
+}
+async function changeViewerLeave(operation,item,dialogId,feedbackId){
+ if(saving||!isBoardViewer())return;
+ const accountId=user.id,feature=operation==='allowance'?'allowance':'add';
+ if(!leavePerson||!permissionAllowed('leave',feature))return;
+ saving=true;
+ get(feedbackId).textContent='';
+ try{
+  const {error}=await client.rpc('change_work_board_viewer_leave',{operation,item});
+  if(error)throw error;
+  if(user?.id!==accountId)return;
+  get(dialogId).close();
+  await loadViewerLeave();
+ }catch{
+  if(user?.id===accountId)get(feedbackId).textContent='저장하지 못했습니다. 본인 연차 정보와 권한을 확인해 주세요.';
+ }finally{saving=false;}
+}
 function renderLeave(){
  const year=leaveYear();
  const records=leaveData.entries.filter(row=>Number(row.start.slice(0,4))===year).sort((a,b)=>b.start.localeCompare(a.start));
@@ -4460,6 +4501,7 @@ get('leaveDelete').onclick=()=>{
  if(!user||saving||!leaveEditId)return;
  const record=leaveData.entries.find(item=>item.id===leaveEditId);
  if(!record||!canEditLeave(record)||!window.confirm(`${record.person}님의 ${record.start} ${record.type} 내역을 삭제할까요?`))return;
+ if(isBoardViewer()){void changeViewerLeave('delete',record,'leaveDialog','leaveError');return;}
  leaveData.entries=leaveData.entries.filter(item=>item.id!==record.id);
  leaveEditId=null;saveLeave();get('leaveDialog').close();renderLeave();
 };
@@ -4481,6 +4523,7 @@ get('leaveForm').onsubmit=e=>{
   get('leaveError').textContent='선택한 연도 안에서 날짜와 사용 일수를 확인해 주세요. 연차·휴가·휴직 일수는 날짜 범위 이내의 정수로 입력하세요.';return;
  }
  const entry={id:leaveEditId??(globalThis.crypto?.randomUUID?.()??String(Date.now())),person,start,end,type,days,status};
+ if(isBoardViewer()){void changeViewerLeave('entry',entry,'leaveDialog','leaveError');return;}
  const index=leaveData.entries.findIndex(row=>row.id===leaveEditId);
  if(index<0)leaveData.entries.push(entry);else leaveData.entries[index]=entry;
  saveLeave();get('leaveDialog').close();renderLeave();
@@ -4488,7 +4531,10 @@ get('leaveForm').onsubmit=e=>{
 get('allowanceOpen').onclick=()=>{
  if(!role)return;
  get('leavePeople').replaceChildren(...leavePeople().map(row=>option(row.person)));
- get('allowanceForm').reset();showAllowanceError('');get('allowanceDialog').showModal();
+ get('allowanceForm').reset();
+ get('allowancePerson').readOnly=isBoardViewer();
+ if(isBoardViewer()){get('allowancePerson').value=leavePerson;get('allowancePerson').oninput();}
+ showAllowanceError('');get('allowanceDialog').showModal();
 };
 get('allowanceCancel').onclick=()=>get('allowanceDialog').close();
 get('allowancePerson').oninput=()=>{
@@ -4503,6 +4549,7 @@ get('allowanceForm').onsubmit=e=>{
  if(previous?.archived&&role!=='admin'){
   showAllowanceError('연차 현황에서 삭제된 담당자입니다. 관리자에게 복원을 요청하세요.');return;
  }
+ if(isBoardViewer()){void changeViewerLeave('allowance',{person,year:leaveYear(),days},'allowanceDialog','allowanceError');return;}
  if(previous){previous.days=days;delete previous.archived;}
  else leaveData.allowances.push({year:leaveYear(),person,days});
  saveLeave();get('allowanceDialog').close();renderLeave();
@@ -6418,9 +6465,9 @@ const permissionBoards=[
   ['write','메시지 작성',boardMemberRoles,'#teamChatForm'],
   ['reset','대화 기록 초기화',administrator,'#teamChatReset'],
  ]],
- ['leave','연차계획',boardMemberRoles,[
-  ['add','연차 등록·수정·삭제',boardMemberRoles,'#leaveAdd, #leaveForm, #leaveDelete'],
-  ['allowance','보유 연차 설정',boardMemberRoles,'#allowanceOpen'],
+ ['leave','연차계획',previewRoles,[
+  ['add','연차 등록·수정·삭제',previewRoles,'#leaveAdd, #leaveForm, #leaveDelete'],
+  ['allowance','보유 연차 설정',previewRoles,'#allowanceOpen'],
   ['import','구글 연차 가져오기',administrator,'#leaveImport, #leaveImportCommit'],
  ]],
  ['suggestions','건의사항',boardMemberRoles,[['write','건의사항 작성·수정·삭제',boardMemberRoles,'#suggestionAdd, #suggestionForm']]],
@@ -6443,7 +6490,7 @@ const permissionBoards=[
  ['serverIndex','SD4.INDEX',previewRoles,[]],
 ];
 let configuredPermissions={};
-let permissionDefaults={"admin":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":true},"leave":{"read":true,"add":true,"allowance":true,"import":true},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":true},"bingo":{"read":true,"play":true,"chat":true,"reset":true},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"middle_manager":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"member":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":false},"studio":{"read":true,"register":true,"progress":false},"studioAll":{"read":false,"client":false},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"viewer":{"projects":{"read":false,"add":false,"edit":false,"delete":false,"notice":false,"chat":false,"settings":false},"studio":{"read":false,"register":false,"progress":false},"studioAll":{"read":true,"client":true},"teamChat":{"read":false,"write":false,"reset":false},"leave":{"read":false,"add":false,"allowance":false,"import":false},"suggestions":{"read":false,"write":false},"resources":{"read":false,"write":false},"vendors":{"read":true,"write":false},"calendar":{"read":false,"connect":false},"racing":{"read":false,"play":false,"chat":false,"reset":false},"bingo":{"read":false,"play":false,"chat":false,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}}};
+let permissionDefaults={"admin":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":true},"leave":{"read":true,"add":true,"allowance":true,"import":true},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":true},"bingo":{"read":true,"play":true,"chat":true,"reset":true},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"middle_manager":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"member":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":false},"studio":{"read":true,"register":true,"progress":false},"studioAll":{"read":false,"client":false},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"viewer":{"projects":{"read":false,"add":false,"edit":false,"delete":false,"notice":false,"chat":false,"settings":false},"studio":{"read":false,"register":false,"progress":false},"studioAll":{"read":true,"client":true},"teamChat":{"read":false,"write":false,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":false,"write":false},"resources":{"read":false,"write":false},"vendors":{"read":true,"write":false},"calendar":{"read":false,"connect":false},"racing":{"read":false,"play":false,"chat":false,"reset":false},"bingo":{"read":false,"play":false,"chat":false,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}}};
 let permissionRevision=-1;
 let permissionActor=null;
 async function loadOperatingPermissions(accountId){
@@ -6486,6 +6533,11 @@ function drawPermissionPreview(settings){
    row.append(title);
    for(const profile of previewRoles){
     const cell=el('td');
+    if(!supported.includes(profile)){
+     cell.textContent='—';
+     row.append(cell);
+     continue;
+    }
     const field=el('input');
     field.type='checkbox';
     field.checked=permissionChecked(settings,profile,page,action,supported);
