@@ -2015,17 +2015,24 @@ dialog::backdrop { background: #1a151875; }
 </section>
 <p class="feedback" id="nicknameError" role="status"></p>
 <div class="actions"><button class="btn" id="accountPasswordChange" type="button">비밀번호 변경</button>
+<button class="btn" id="issueTemporaryPassword" type="button" hidden>임시 비밀번호 발급</button>
 <button class="btn" id="nicknameCancel" type="button">취소</button><button class="btn primary" id="nicknameSave">저장</button></div>
 </form></dialog>
-<dialog id="passwordFindDialog" aria-labelledby="passwordFindHeading">
- <form id="passwordFindForm">
-  <h2 id="passwordFindHeading">비밀번호 찾기</h2>
-  <label for="passwordFindEmail">등록된 이메일</label>
-  <input id="passwordFindEmail" class="field" type="email" autocomplete="email" required>
-  <p id="passwordFindFeedback" class="feedback" role="status"></p>
+<dialog id="temporaryPasswordDialog" aria-labelledby="temporaryPasswordHeading">
+ <form id="temporaryPasswordForm">
+  <h2 id="temporaryPasswordHeading">임시 비밀번호 발급</h2>
+  <p class="muted">임시 비밀번호는 발급 후 30분 동안 한 번 사용할 수 있습니다.</p>
+  <label for="temporaryPasswordAccount">대상 계정</label>
+  <select id="temporaryPasswordAccount" class="field" required></select>
+  <p id="temporaryPasswordFeedback" class="feedback" role="status"></p>
+  <div id="temporaryPasswordResult" hidden>
+   <label for="temporaryPasswordValue">발급된 임시 비밀번호</label>
+   <input id="temporaryPasswordValue" class="field" readonly autocomplete="off">
+   <button id="copyTemporaryPassword" class="btn" type="button">복사</button>
+  </div>
   <div class="actions">
-   <button id="passwordFindClose" class="btn" type="button">닫기</button>
-   <button id="passwordFindSend" class="btn primary">재설정 이메일 보내기</button>
+   <button id="temporaryPasswordClose" class="btn" type="button">닫기</button>
+   <button class="btn primary">발급</button>
   </div>
  </form>
 </dialog>
@@ -2151,8 +2158,7 @@ function takeCalendarOAuthCallback(){
 }
 const calendarOAuthCallback=takeCalendarOAuthCallback();
 let homeTeamId=null,homeTeamName='',leavePerson='';
-const recoveryRedirect='https://miund-team.github.io/team-work-board/?auth=recovery';
-const recoveryLanding=new URLSearchParams(location.search).get('auth')==='recovery';
+const temporaryPasswordPattern=/^MiuD-[a-f0-9]{32}$/;
 const client=globalThis.supabase?.createClient(
  'https://pqzszfrkzttbjrapfhzn.supabase.co',
  'sb_publishable_AKZuWx7mytGLbEREXQOrPw_7RMyV9ma'
@@ -2380,7 +2386,7 @@ function clearSession(){
  get('boardView').hidden=false;get('lawView').hidden=true;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  resetPersonalCalendar();get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings','nicknameDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog','temporaryPasswordDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -2418,6 +2424,13 @@ async function enterBoard(session){
 get('loginForm').onsubmit=async e=>{
  e.preventDefault();const notice=get('authNotice'),button=get('loginButton');
  if(!client)return;
+ const email=get('email').value.trim(),password=get('password').value;
+ if(temporaryPasswordPattern.test(password)){
+  get('password').value='';
+  notice.textContent='';
+  openPasswordChange('temporary',{email,code:password});
+  return;
+ }
  button.disabled=true;notice.textContent='로그인 확인 중…';
  try{
   const {data,error}=await client.auth.signInWithPassword({email:get('email').value.trim(),password:get('password').value});
@@ -2469,6 +2482,7 @@ function updateAccountLabel(){
 }
 function openNicknameDialog(){
  if(!user)return;
+ get('issueTemporaryPassword').hidden=role!=='admin';
  get('nickname').value=currentNickname();get('nicknameError').textContent='';
  updateDesktopChatControls();
  get('nicknameDialog').showModal();get('nickname').focus();
@@ -2490,9 +2504,6 @@ get('nicknameForm').onsubmit=async e=>{
  finally{get('nicknameSave').disabled=false;}
 };
 let passwordTarget=null;
-let recoverySession=null;
-let resolveRecovery;
-const recoveryEvent=recoveryLanding?new Promise(resolve=>{resolveRecovery=resolve;}):null;
 function openPasswordChange(mode,account){
  const change=mode==='change';
  get('passwordChangeForm').reset();
@@ -2503,55 +2514,74 @@ function openPasswordChange(mode,account){
  get('accountCurrentPasswordGroup').hidden=!change;
  get('accountCurrentPassword').required=change;
  get('accountCurrentPassword').disabled=!change;
- get('passwordChangeHeading').textContent=change?'비밀번호 변경':'비밀번호 재설정';
+ get('passwordChangeHeading').textContent=change?'비밀번호 변경':'새 비밀번호 설정';
  get('passwordChangeAccount').textContent=account.email??'';
- passwordTarget={mode,accountId:account.id};
+ passwordTarget={mode,accountId:account.id,email:account.email,code:account.code};
  get('passwordChangeDialog').showModal();
  get(change?'accountCurrentPassword':'accountNewPassword').focus();
 }
-function removeRecoveryLocation(){
- const url=new URL(location.href);
- for(const key of ['auth','code','error','error_code','error_description'])url.searchParams.delete(key);
- url.hash='';
- history.replaceState(null,'',url.href);
-}
-async function finishPasswordRecovery(message){
- recoverySession=null;
- passwordTarget=null;
- get('passwordChangeDialog').close();
- clearSession();
- try{
-  const {error}=await client.auth.signOut({scope:'local'});
-  if(error)throw error;
-  removeRecoveryLocation();
-  get('authNotice').textContent=message;
-  get('loginButton').disabled=false;
- }catch{
-  get('loginButton').disabled=true;
-  get('authNotice').textContent='복구 세션을 종료하지 못했습니다. 페이지를 새로고침해 주세요.';
- }
-}
+const temporaryPasswordCall=body=>client.functions.invoke('work-board-temporary-password',{body});
 get('passwordFind').onclick=()=>{
- get('passwordFindEmail').value=get('email').value.trim();
- get('passwordFindFeedback').textContent='';
- get('passwordFindDialog').showModal();
- get('passwordFindEmail').focus();
+ get('authNotice').textContent='비밀번호를 잊으셨다면 설계실 관리자에게 임시 비밀번호 발급을 요청해 주세요.';
 };
-get('passwordFindClose').onclick=()=>get('passwordFindDialog').close();
-get('passwordFindForm').onsubmit=async event=>{
+get('issueTemporaryPassword').onclick=async()=>{
+ if(role!=='admin')return;
+ const actor=user.id,dialog=get('temporaryPasswordDialog'),select=get('temporaryPasswordAccount');
+ get('nicknameDialog').close();
+ get('temporaryPasswordForm').reset();
+ get('temporaryPasswordValue').value='';
+ get('temporaryPasswordResult').hidden=true;
+ get('temporaryPasswordFeedback').textContent='계정 목록을 불러오는 중…';
+ select.replaceChildren(option('','대상 계정을 선택해 주세요'));
+ select.disabled=true;
+ dialog.showModal();
+ try{
+  const {data,error}=await temporaryPasswordCall({action:'list'});
+  if(error)throw error;
+  if(user?.id!==actor||!dialog.open)return;
+  for(const account of data.accounts)select.append(option(account.id,account.name?account.name+' · '+account.email:account.email));
+  get('temporaryPasswordFeedback').textContent=data.accounts.length?'':'발급할 수 있는 계정이 없습니다.';
+ }catch{
+  get('temporaryPasswordFeedback').textContent='계정 목록을 불러오지 못했습니다.';
+ }finally{select.disabled=false;}
+};
+get('temporaryPasswordClose').onclick=()=>get('temporaryPasswordDialog').close();
+function clearTemporaryPasswordResult(){
+ get('temporaryPasswordValue').value='';
+ get('temporaryPasswordResult').hidden=true;
+}
+get('temporaryPasswordDialog').addEventListener('close',clearTemporaryPasswordResult);
+get('temporaryPasswordAccount').onchange=clearTemporaryPasswordResult;
+get('temporaryPasswordForm').onsubmit=async event=>{
  event.preventDefault();
- const button=get('passwordFindSend'),feedback=get('passwordFindFeedback');
- if(button.disabled)return;
- button.disabled=true;
+ const form=event.currentTarget,submit=form.querySelector('button[type="submit"],button:not([type])');
+ const id=get('temporaryPasswordAccount').value,actor=user?.id,dialog=get('temporaryPasswordDialog');
+ if(!id||!actor||role!=='admin'||submit.disabled)return;
+ const feedback=get('temporaryPasswordFeedback'),account=get('temporaryPasswordAccount');
+ submit.disabled=true;
+ account.disabled=true;
+ clearTemporaryPasswordResult();
  feedback.textContent='';
  try{
-  const email=get('passwordFindEmail').value.trim();
-  const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:recoveryRedirect});
-  if(error)throw error;
-  feedback.textContent='등록된 이메일이라면 재설정 링크가 발송됩니다. 받은편지함을 확인해 주세요.';
- }catch(error){
-  feedback.textContent=error.status===429?'요청이 많습니다. 잠시 후 다시 시도해 주세요.':'재설정 이메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
- }finally{button.disabled=false;}
+  const {data,error}=await temporaryPasswordCall({action:'issue',userId:id});
+  if(error||!data?.code)throw error??Error('ISSUE_FAILED');
+  if(user?.id!==actor||!dialog.open)return;
+  get('temporaryPasswordValue').value=data.code;
+  get('temporaryPasswordResult').hidden=false;
+  feedback.textContent='발급했습니다. 대상자 본인에게 전달해 주세요.';
+ }catch{
+  if(dialog.open)feedback.textContent='발급하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+ }finally{
+  submit.disabled=false;
+  account.disabled=false;
+ }
+};
+get('copyTemporaryPassword').onclick=async()=>{
+ const value=get('temporaryPasswordValue');
+ try{
+  await navigator.clipboard.writeText(value.value);
+  get('temporaryPasswordFeedback').textContent='복사했습니다.';
+ }catch{value.focus();value.select();}
 };
 get('accountPasswordChange').onclick=()=>{
  if(!user)return;
@@ -2563,10 +2593,8 @@ get('passwordChangeDialog').addEventListener('cancel',event=>{
  if(passwordTarget&&get('passwordChangeSave').disabled)event.preventDefault();
 });
 get('passwordChangeDialog').addEventListener('close',()=>{
- const recovery=passwordTarget?.mode==='recovery';
  passwordTarget=null;
  get('passwordChangeForm').reset();
- if(recovery)void finishPasswordRecovery('재설정을 취소했습니다. 다시 요청하거나 로그인해 주세요.');
 });
 get('passwordNonceSend').onclick=async()=>{
  const button=get('passwordNonceSend'),feedback=get('passwordChangeFeedback'),target=passwordTarget;
@@ -2587,14 +2615,31 @@ get('passwordChangeForm').onsubmit=async event=>{
  event.preventDefault();
  const target=passwordTarget,button=get('passwordChangeSave'),feedback=get('passwordChangeFeedback');
  if(!target||button.disabled)return;
- const recovery=target.mode==='recovery';
- const accountId=recovery?recoverySession?.user.id:user?.id;
- if(!accountId||accountId!==target.accountId)return;
+ const temporary=target.mode==='temporary';
+ if(!temporary&&(!user||user.id!==target.accountId))return;
  const password=get('accountNewPassword').value;
  if(password.length<8){feedback.textContent='새 비밀번호를 8자 이상 입력해 주세요.';return;}
  if(password!==get('accountNewPasswordConfirm').value){feedback.textContent='두 비밀번호가 일치하지 않습니다.';get('accountNewPasswordConfirm').focus();return;}
- const attributes={password};
- if(!recovery)attributes.current_password=get('accountCurrentPassword').value;
+ if(temporaryPasswordPattern.test(password)){
+  feedback.textContent='임시 비밀번호와 다른 새 비밀번호를 입력해 주세요.';
+  return;
+ }
+ if(temporary){
+  button.disabled=true;
+  feedback.textContent='';
+  try{
+   const {data,error}=await temporaryPasswordCall({action:'redeem',email:target.email,code:target.code,newPassword:password});
+   if(error||!data?.updated)throw error??Error('RESET_FAILED');
+   passwordTarget=null;
+   get('passwordChangeForm').reset();
+   get('passwordChangeDialog').close();
+   get('authNotice').textContent='새 비밀번호를 설정했습니다. 새 비밀번호로 로그인해 주세요.';
+  }catch{
+   feedback.textContent='설정에 실패했습니다. 임시 비밀번호의 유효시간과 새 비밀번호 조건을 확인해 주세요.';
+  }finally{button.disabled=false;}
+  return;
+ }
+ const attributes={password,current_password:get('accountCurrentPassword').value};
  const nonce=get('passwordNonce').value.trim();
  if(nonce)attributes.nonce=nonce;
  button.disabled=true;
@@ -2606,7 +2651,6 @@ get('passwordChangeForm').onsubmit=async event=>{
   if(error)throw error;
   if(passwordTarget!==target)return;
   get('passwordChangeForm').reset();
-  if(recovery){await finishPasswordRecovery('비밀번호를 재설정했습니다. 새 비밀번호로 로그인해 주세요.');return;}
   passwordTarget=null;
   feedback.textContent='비밀번호를 변경했습니다.';
  }catch(error){
@@ -2620,7 +2664,7 @@ get('passwordChangeForm').onsubmit=async event=>{
   }else if(error.code==='same_password'){
    feedback.textContent='현재와 다른 새 비밀번호를 입력해 주세요.';
   }else{
-   feedback.textContent=recovery?'비밀번호를 재설정하지 못했습니다. 링크가 만료됐다면 다시 요청해 주세요.':'비밀번호를 변경하지 못했습니다. 현재 비밀번호를 확인하고 다시 시도해 주세요.';
+   feedback.textContent='비밀번호를 변경하지 못했습니다. 현재 비밀번호를 확인하고 다시 시도해 주세요.';
   }
  }finally{button.disabled=false;}
 };
@@ -2629,34 +2673,15 @@ async function init(){
   get('authNotice').textContent='로그인 모듈을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';
   get('loginButton').disabled=true;return;
  }
- if(recoveryLanding)get('loginButton').disabled=true;
  client.auth.onAuthStateChange((event,session)=>{
-  if(event==='PASSWORD_RECOVERY'&&recoveryLanding&&session){
-   recoverySession=session;
-   resolveRecovery?.();
-   return;
-  }
   if(event==='SIGNED_OUT'){
    clearSession();
    get('passwordChangeDialog').close();
-  }
-  else if(event==='USER_UPDATED'&&user&&user.id===session?.user.id){user=session.user;updateAccountLabel();}
+  }else if(event==='USER_UPDATED'&&user?.id===session?.user.id&&user){user=session.user;updateAccountLabel();}
  });
  try{
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
-  if(recoveryLanding){
-   if(data.session&&!recoverySession){
-    let timeout;
-    await Promise.race([recoveryEvent,new Promise(resolve=>{timeout=setTimeout(resolve,1500);})]);
-    clearTimeout(timeout);
-   }
-   if(recoverySession&&data.session?.user.id===recoverySession.user.id){
-    clearSession();
-    openPasswordChange('recovery',recoverySession.user);
-   }else await finishPasswordRecovery('재설정 링크가 유효하지 않거나 만료되었습니다. 새 링크를 요청해 주세요.');
-   return;
-  }
   await enterBoard(data.session);
   if(calendarOAuthCallback&&user&&role&&!isBoardViewer()){
    calendarOAuthHandling=true;
