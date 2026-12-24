@@ -1589,7 +1589,7 @@ dialog::backdrop { background: #1a151875; }
 <p class="feedback" id="feedback" role="status"></p>
 </main>
 <main id="studioView" aria-labelledby="studioHeading" hidden>
-<header class="top"><div><p id="studioTeamName" class="studio-team-name"></p><h1 id="studioHeading">팀 프로젝트 현황</h1></div><div class="actions"><button class="btn account" id="studioAccount" type="button" aria-haspopup="dialog"></button><button class="btn" id="studioRoleSettings" type="button" hidden>권한 설정</button><button id="studioLogout" class="btn" type="button">로그아웃</button><button id="studioRefreshAll" class="btn" type="button" hidden>새로고침</button><button id="representativeRegister" class="btn primary" type="button" hidden>프로젝트 등록</button><button id="studioAddProject" class="btn primary" type="button" hidden>프로젝트 등록</button></div></header>
+<header class="top"><div><p id="studioTeamName" class="studio-team-name"></p><h1 id="studioHeading">팀 프로젝트 현황</h1></div><div class="actions"><button class="btn account" id="studioAccount" type="button" aria-haspopup="dialog"></button><button class="btn" id="studioRoleSettings" type="button" hidden>권한 설정</button><button id="studioLogout" class="btn" type="button">로그아웃</button><button id="studioArchives" class="btn" type="button" hidden>완료 프로젝트</button><button id="representativeRegister" class="btn primary" type="button" hidden>프로젝트 등록</button><button id="studioAddProject" class="btn primary" type="button" hidden>프로젝트 등록</button></div></header>
 <p id="studioFeedback" class="feedback" role="status"></p>
 <style>
 .viewer-projects{display:grid;gap:18px}
@@ -1962,6 +1962,12 @@ dialog::backdrop { background: #1a151875; }
 <p id="representativeProjectError" class="feedback" role="status"></p>
 <div class="actions"><button type="button" class="btn" id="representativeProjectCancel">취소</button><button class="btn primary" type="submit">저장</button></div>
 </form></dialog>
+<dialog id="studioArchiveDialog" aria-labelledby="studioArchiveTitle">
+<h2 id="studioArchiveTitle">완료 프로젝트</h2>
+<div id="studioArchiveList"></div>
+<p id="studioArchiveFeedback" class="feedback" role="status"></p>
+<div class="actions"><button id="studioArchiveClose" type="button" class="btn">닫기</button></div>
+</dialog>
 <dialog id="quickProjectDialog" aria-labelledby="quickProjectHeading">
 <form id="quickProjectForm">
 <h2 id="quickProjectHeading">프로젝트 등록</h2>
@@ -2342,6 +2348,8 @@ function acknowledgeProjectActivity(name){
  if(changed)persistProjectActivity();
 }
 
+let archivedOwnProjects=new Set();
+function activeOwnProjects(){return choices('project').filter(name=>!archivedOwnProjects.has(name));}
 function applyBoard(data){
  if(data.revision<revision||data.sharedRevision<sharedRevision)return;
  initializeProjectActivity(data.board.tasks);
@@ -2350,11 +2358,12 @@ function applyBoard(data){
  const input=get('chatInput'),wasTyping=document.activeElement===input&&!!input;
  const cursor=wasTyping?[input.selectionStart,input.selectionEnd]:null;
  revision=data.revision;sharedRevision=data.sharedRevision;tasks=data.board.tasks;catalog=data.board.catalog;statusColors=data.board.statusColors??{};projectNotices=data.board.projectNotices??{};projectMemos=data.board.projectMemos??{};sidebarOrder=data.board.sidebarOrder??[];suggestions=data.board.suggestions??[];resources=data.board.resources??[];boardAlerts=data.board.boardAlerts??{};leaveData=data.board.leaveData??{allowances:[],entries:[]};
- if(!choices('project').includes(project))project=choices('project')[0]??'';
+ archivedOwnProjects=new Set(data.archivedProjects??[]);
+ if(!activeOwnProjects().includes(project))project=activeOwnProjects()[0]??'';
  if(chatWindowTask){
   selected=chatWindowTask;
   project=tasks.find(task=>task.id===selected)?.project??project;
- }else if(selected&&!tasks.some(task=>task.id===selected))selected=null;
+ }else if(selected&&!tasks.some(task=>task.id===selected&&!archivedOwnProjects.has(task.project)))selected=null;
  updateOptions();drawProjects();openTask(selected,!document.hidden);
  if(activePage==='studio')renderStudio();
  else if(activePage==='studioAll')void renderAllTeams();
@@ -2460,6 +2469,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMobileB
 for(const query of ['(max-width:760px)','(orientation:portrait)'])matchMedia(query).addEventListener('change',()=>closeMobileBoardMenu(false));
 
 function clearSession(){
+ archivedOwnProjects=new Set();
  get('permissionDialog').close();
  get('permissionPreviewRules').textContent='';
  configuredPermissions={};permissionActor=null;permissionRevision=-1;
@@ -2484,7 +2494,7 @@ function clearSession(){
  get('boardView').hidden=false;get('lawView').hidden=true;get('studioView').hidden=true;get('studioFeedback').textContent='';get('studioProjects').replaceChildren();get('teamChatView').hidden=true;get('leaveView').hidden=true;get('suggestionsView').hidden=true;get('resourcesView').hidden=true;get('serverIndexView').hidden=true;get('racingView').hidden=true;get('bingoView').hidden=true;resetBingoSession();get('toolsView').hidden=true;get('childcareView').hidden=true;resetRacing();
  resetPersonalCalendar();get('calendarView').hidden=true;
  get('app').hidden=true;get('loginPanel').hidden=false;
- for(const id of ['dialog','settings','nicknameDialog','assignmentSettingsDialog','temporaryPasswordDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog','representativeProjectDialog'])if(get(id).open)get(id).close();
+ for(const id of ['dialog','settings','nicknameDialog','assignmentSettingsDialog','temporaryPasswordDialog','noticeDialog','suggestionDialog','resourceDialog','leaveDialog','allowanceDialog','studioProgressDialog','quickProjectDialog','representativeProjectDialog','studioArchiveDialog'])if(get(id).open)get(id).close();
 }
 async function enterBoard(session){
  if(!session)return;
@@ -2867,7 +2877,7 @@ function publicMenuItems(order=sharedMenuOrder){
 }
 function menuItems(){
  if(isBoardViewer())return viewerPages.slice(1).map(key=>({...boardPages.find(item=>item.key===key),page:key}));
- const projects=choices('project').map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
+ const projects=activeOwnProjects().map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
  return [...projects,...publicMenuItems()];
 }
 function resetSharedMenu(){
@@ -3744,6 +3754,15 @@ function renderViewerProjects(groups,focus=false){
    },'btn danger');
    toolbar.append(remove);
   }
+  if(canManageProjectArchive(group.teamId)){
+   const complete=button('프로젝트 완료',async()=>{
+    if(complete.disabled||!window.confirm(name+' 프로젝트를 완료 처리할까요? 업무와 채팅은 완료 프로젝트에 보관됩니다.'))return;
+    complete.disabled=true;
+    if(await setProjectArchived(group.teamId,name,true,'studioFeedback'))return;
+    complete.disabled=false;
+   },'btn');
+   toolbar.append(complete);
+  }
   toolbar.append(back);
   const card=studioProjectCard(name,tasks,date,false,percent,group.projectNotices?.[name],group.statuses,undefined,group.ownerOrder);
   const heading=card.querySelector('h2');
@@ -3944,8 +3963,8 @@ function renderStudio(){
  get('studioTeamName').textContent=teamName;
  get('representativeRegister').hidden=true;
  get('studioAddProject').hidden=!role;
- get('studioRefreshAll').hidden=true;
- renderStudioGroups([{teamId,teamName,projects:choices('project'),statuses:choices('status'),tasks,projectNotices}],false);
+ get('studioArchives').hidden=true;
+ renderStudioGroups([{teamId,teamName,projects:activeOwnProjects(),statuses:choices('status'),tasks,projectNotices}],false);
 }
 async function renderAllTeams(knownRevision=null){
  if(!canReadAllTeams()||!permissionAllowed('studioAll','read')||activePage!=='studioAll')return;
@@ -3954,7 +3973,7 @@ async function renderAllTeams(knownRevision=null){
  get('studioTeamName').textContent='';
  get('studioAddProject').hidden=true;
  get('representativeRegister').hidden=!canRegisterAsRepresentative();
- get('studioRefreshAll').hidden=false;
+ get('studioArchives').hidden=!isOverviewManager();
  get('studioProjects').replaceChildren();
  const feedback=get('studioFeedback');
  feedback.textContent='프로젝트 현황 불러오는 중…';
@@ -3972,12 +3991,13 @@ async function renderAllTeams(knownRevision=null){
   const revisionCheck=knownRevision===null?await client.rpc('read_representative_overview_revision'):null;
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
   const overviewRevision=knownRevision??revisionCheck?.data??null;
-  const [overview,progress,clients,leaveOrder,representative]=await Promise.all([
+  const [overview,progress,clients,leaveOrder,representative,archive]=await Promise.all([
    viewer?readViewer('overview'):client.rpc('read_team_project_overview'),
    viewer?null:client.rpc('read_project_progress'),
    client.rpc('read_work_board_project_clients'),
    viewer?client.rpc('read_work_board_viewer_owner_order'):null,
-   projectOverviewAction('read')
+   projectOverviewAction('read'),
+   client.rpc('read_work_board_archived_projects')
   ]);
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
   const data=viewer?overview.data?.groups:overview.data;
@@ -3991,8 +4011,10 @@ async function renderAllTeams(knownRevision=null){
 
   const representativeData=representative.error?{records:[],comments:[]}:representative.data;
   representativeOverviewRevision=representative.error?null:overviewRevision;
+  if(archive.error||!Array.isArray(archive.data))throw archive.error??new Error('Archive list unavailable');
+  const archivedKeys=new Set(archive.data.map(row=>progressKey(row.teamId,row.name)));
   const ordered=[...data].sort((a,b)=>Number(a.teamId)-Number(b.teamId)).map(group=>({
-   ...group,ownerOrder,representativeComments:representativeData.comments.filter(item=>item.teamId===group.teamId),clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
+   ...group,projects:group.projects.filter(name=>!archivedKeys.has(progressKey(group.teamId,name))),ownerOrder,representativeComments:representativeData.comments.filter(item=>item.teamId===group.teamId),clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
     .filter(item=>item.teamId===group.teamId).map(item=>[item.project,item.client]))
   }));
   const pending=representativeData.records;
@@ -4009,10 +4031,52 @@ async function renderAllTeams(knownRevision=null){
   renderViewerProjects(ordered);
   feedback.textContent=representative.error?'대표 프로젝트 및 코멘트 정보를 불러오지 못했습니다.':clients.error?'발주처 정보를 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.':'';
  }catch(error){
-  if(request===overviewRequest&&canReadAllTeams()&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
+  if(request===overviewRequest&&canReadAllTeams()&&activePage==='studioAll')feedback.textContent='전체 프로젝트 현황을 불러오지 못했습니다. 브라우저를 새로고침해 주세요.';
  }
 }
-get('studioRefreshAll').onclick=()=>void renderAllTeams();
+function canManageProjectArchive(id){
+ return [1,2].includes(Number(id))&&permissionAllowed('studioAll','read')&&
+  (role==='admin'||(role==='middle_manager'&&Number(teamId)===Number(id)));
+}
+async function setProjectArchived(id,name,archive,feedbackId){
+ if(!user||!canManageProjectArchive(id))return false;
+ const account=user.id;
+ const {error}=await client.rpc('set_work_board_project_archived',{project_team:Number(id),project_name:name,archive});
+ if(user?.id!==account)return false;
+ if(error){get(feedbackId).textContent='프로젝트 상태를 변경하지 못했습니다.';return false;}
+ viewerProjectSelection=null;
+ if(!archive&&get('studioArchiveDialog').open)await drawArchivedProjects();
+ await refresh();
+ await renderAllTeams();
+ return true;
+}
+async function drawArchivedProjects(){
+ const list=get('studioArchiveList'),account=user?.id;
+ const {data,error}=await client.rpc('read_work_board_archived_projects');
+ if(user?.id!==account||!get('studioArchiveDialog').open)return;
+ if(error){get('studioArchiveFeedback').textContent='완료 프로젝트를 불러오지 못했습니다.';return;}
+ const records=data.filter(row=>canManageProjectArchive(row.teamId));
+ list.replaceChildren();
+ if(!records.length){list.append(el('p','보관된 프로젝트가 없습니다.','muted'));return;}
+ for(const entry of records){
+  const row=el('div','','actions');
+  const label=el('span','설계 '+entry.teamId+'팀 · '+entry.name);
+  const restore=button('진행 중으로 복원',async()=>{
+   if(restore.disabled)return;
+   restore.disabled=true;
+   if(!await setProjectArchived(entry.teamId,entry.name,false,'studioArchiveFeedback'))restore.disabled=false;
+  },'btn');
+  row.append(label,restore);list.append(row);
+ }
+}
+get('studioArchives').onclick=()=>{
+ if(!isOverviewManager()||!permissionAllowed('studioAll','read'))return;
+ get('studioArchiveList').replaceChildren();
+ get('studioArchiveFeedback').textContent='';
+ get('studioArchiveDialog').showModal();
+ void drawArchivedProjects();
+};
+get('studioArchiveClose').onclick=()=>get('studioArchiveDialog').close();
 let representativeOverviewRevision=null, representativeOverviewChecking=false;
 setInterval(async()=>{
  if(!user||role==='member'||activePage!=='studioAll'||document.hidden||representativeOverviewChecking||viewerProjectSelection||
