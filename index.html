@@ -2251,7 +2251,7 @@ let projectNotices={},projectMemos={};
 let sidebarOrder=[],suggestions=[],resources=[],activePage='projects',boardAlerts={};
 const viewerPages=['studioAll','leave','vendors','childcareLaw','childcare','tools','serverIndex'];
 const isBoardViewer=()=>role==='viewer';
-const canReadAllTeams=()=>isBoardViewer()||role==='admin'||role==='middle_manager';
+const canReadAllTeams=()=>isBoardViewer()||role==='admin'||role==='middle_manager'||role==='member';
 const readViewer=section=>client.rpc('read_work_board_limited_view',{section});
 const boardPages=[
  {key:'teamChat',label:'익명 채팅방',icon:['M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 3v-3H3V7a2 2 0 0 1 2-2z','M7 9h10m-10 4h7']},
@@ -3672,6 +3672,26 @@ function editPendingProjectSchedule(group,name){
  dialog.showModal();
  field.focus();
 }
+function renderMemberProjectList(projects){
+ const list=el('div','','viewer-projects'),rows=el('div','','viewer-project-list');
+ const columns=el('div','','viewer-project-columns');
+ columns.append(el('span','프로젝트 / 담당자'),el('span','전체 일정'),el('span','발주처'),el('span','진행률'));
+ rows.append(columns);
+ for(const entry of projects){
+  const row=el('div','','viewer-project-link');
+  row.style.cursor='default';
+  const title=el('div','','viewer-project-name');
+  title.append(el('strong',entry.name));
+  if(entry.pending)title.append(el('span','팀 미배정','viewer-project-owners'));
+  if(entry.owners?.length)title.append(el('span','담당자 · '+entry.owners.join(', '),'viewer-project-owners'));
+  row.append(title,el('span',entry.schedule??'','viewer-project-notice'),
+   el('span',entry.client||'—','viewer-client-value'),
+   el('span',entry.progress==null?'확인필요':entry.progress+'%','viewer-project-percent'));
+  rows.append(row);
+ }
+ list.append(projects.length?rows:el('p','등록된 프로젝트가 없습니다.','muted'));
+ get('studioProjects').replaceChildren(list);
+}
 function renderViewerProjects(groups,focus=false){
  const root=get('studioProjects');
  const group=groups.find(item=>item.teamId===viewerProjectSelection?.teamId);
@@ -3925,6 +3945,15 @@ async function renderAllTeams(knownRevision=null){
  const feedback=get('studioFeedback');
  feedback.textContent='프로젝트 현황 불러오는 중…';
  try{
+  if(role==='member'){
+   viewerProjectSelection=null;
+   const {data,error}=await client.rpc('read_work_board_member_project_list');
+   if(request!==overviewRequest||activePage!=='studioAll'||role!=='member'||!permissionAllowed('studioAll','read'))return;
+   if(error||!Array.isArray(data))throw error??new Error('Project list unavailable');
+   renderMemberProjectList(data);
+   feedback.textContent='';
+   return;
+  }
   const viewer=isBoardViewer();
   const revisionCheck=knownRevision===null?await client.rpc('read_representative_overview_revision'):null;
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
@@ -3968,7 +3997,7 @@ async function renderAllTeams(knownRevision=null){
 get('studioRefreshAll').onclick=()=>void renderAllTeams();
 let representativeOverviewRevision=null, representativeOverviewChecking=false;
 setInterval(async()=>{
- if(!user||activePage!=='studioAll'||document.hidden||representativeOverviewChecking||viewerProjectSelection||
+ if(!user||role==='member'||activePage!=='studioAll'||document.hidden||representativeOverviewChecking||viewerProjectSelection||
     !permissionAllowed('studioAll','read')||get('representativeProjectDialog').open||
     get('studioProjects').querySelector('.viewer-client-input, .project-comment-form:focus-within'))return;
  representativeOverviewChecking=true;
@@ -6766,7 +6795,7 @@ const permissionBoards=[
   ['register','프로젝트 등록',boardMemberRoles,'#studioAddProject, #quickProjectForm'],
   ['progress','진행률 설정',boardManagerRoles,'.studio-progress button[aria-label$=" 진행률 설정"]'],
  ]],
- ['studioAll','전체 프로젝트 현황',reportRoles,[['client','발주처 수정',reportRoles,'.viewer-client-value, .viewer-client-input'],['representativeRegister','대표 프로젝트 등록',['viewer'],'#representativeRegister'],['representativeComment','대표 코멘트 등록',['viewer'],'.project-comment-form'],['representativeSchedule','미배정 프로젝트 전체 일정 수정',['viewer'],'.pending-project-schedule-edit']]],
+ ['studioAll','전체 프로젝트 현황',previewRoles,[['client','발주처 수정',reportRoles,'.viewer-client-value, .viewer-client-input'],['representativeRegister','대표 프로젝트 등록',['viewer'],'#representativeRegister'],['representativeComment','대표 코멘트 등록',['viewer'],'.project-comment-form'],['representativeSchedule','미배정 프로젝트 전체 일정 수정',['viewer'],'.pending-project-schedule-edit']]],
  ['teamChat','익명 채팅방',boardMemberRoles,[
   ['write','메시지 작성',boardMemberRoles,'#teamChatForm'],
   ['reset','대화 기록 초기화',administrator,'#teamChatReset'],
@@ -6796,7 +6825,7 @@ const permissionBoards=[
  ['serverIndex','SD4.INDEX',previewRoles,[]],
 ];
 let configuredPermissions={};
-let permissionDefaults={"admin":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":true},"leave":{"read":true,"add":true,"allowance":true,"import":true},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":true},"bingo":{"read":true,"play":true,"chat":true,"reset":true},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"middle_manager":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"member":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":false},"studio":{"read":true,"register":true,"progress":false},"studioAll":{"read":false,"client":false},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"viewer":{"projects":{"read":false,"add":false,"edit":false,"delete":false,"notice":false,"chat":false,"settings":false},"studio":{"read":false,"register":false,"progress":false},"studioAll":{"read":true,"client":true,"representativeRegister":true,"representativeComment":true,"representativeSchedule":true},"teamChat":{"read":false,"write":false,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":false,"write":false},"resources":{"read":false,"write":false},"vendors":{"read":true,"write":false},"calendar":{"read":false,"connect":false},"racing":{"read":false,"play":false,"chat":false,"reset":false},"bingo":{"read":false,"play":false,"chat":false,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}}};
+let permissionDefaults={"admin":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":true},"leave":{"read":true,"add":true,"allowance":true,"import":true},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":true},"bingo":{"read":true,"play":true,"chat":true,"reset":true},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"middle_manager":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":true},"studio":{"read":true,"register":true,"progress":true},"studioAll":{"read":true,"client":true},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"member":{"projects":{"read":true,"add":true,"edit":true,"delete":true,"notice":true,"chat":true,"settings":false},"studio":{"read":true,"register":true,"progress":false},"studioAll":{"read":true,"client":false},"teamChat":{"read":true,"write":true,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":true,"write":true},"resources":{"read":true,"write":true},"vendors":{"read":true,"write":true},"calendar":{"read":true,"connect":true},"racing":{"read":true,"play":true,"chat":true,"reset":false},"bingo":{"read":true,"play":true,"chat":true,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}},"viewer":{"projects":{"read":false,"add":false,"edit":false,"delete":false,"notice":false,"chat":false,"settings":false},"studio":{"read":false,"register":false,"progress":false},"studioAll":{"read":true,"client":true,"representativeRegister":true,"representativeComment":true,"representativeSchedule":true},"teamChat":{"read":false,"write":false,"reset":false},"leave":{"read":true,"add":true,"allowance":true,"import":false},"suggestions":{"read":false,"write":false},"resources":{"read":false,"write":false},"vendors":{"read":true,"write":false},"calendar":{"read":false,"connect":false},"racing":{"read":false,"play":false,"chat":false,"reset":false},"bingo":{"read":false,"play":false,"chat":false,"reset":false},"childcareLaw":{"read":true},"childcare":{"read":true},"tools":{"read":true},"serverIndex":{"read":true}}};
 let permissionRevision=-1;
 let permissionActor=null;
 async function loadOperatingPermissions(accountId){
