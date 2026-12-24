@@ -1612,6 +1612,11 @@ dialog::backdrop { background: #1a151875; }
 .viewer-client-value{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-wrap}
 .viewer-client-input{resize:none;line-height:1.4;box-sizing:border-box}
 .viewer-client-input:focus{outline:0;box-shadow:0 1px 0 var(--accent,#365d4e)}
+.viewer-project-open,.member-project-list-row>.viewer-project-name{font-size:.833333rem;line-height:normal}
+.member-project-list-row>.viewer-project-name{grid-column:1;align-content:center}
+.member-project-list-row>.viewer-project-notice{grid-column:2}
+.member-project-list-row>.member-project-client{grid-column:3;min-width:0;padding-inline-start:6px;font-size:.82rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.member-project-list-row>.viewer-project-percent{grid-column:4}
 .viewer-client-feedback{font-size:.72rem;overflow-wrap:anywhere}
 .viewer-project-link strong{min-width:0;overflow-wrap:anywhere}
 .viewer-project-name{display:grid;gap:4px;min-width:0}
@@ -3678,15 +3683,16 @@ function renderMemberProjectList(projects){
  columns.append(el('span','프로젝트 / 담당자'),el('span','전체 일정'),el('span','발주처'),el('span','진행률'));
  rows.append(columns);
  for(const entry of projects){
-  const row=el('div','','viewer-project-link');
+  const row=el('div','','viewer-project-link member-project-list-row');
   row.style.cursor='default';
   const title=el('div','','viewer-project-name');
   title.append(el('strong',entry.name));
   if(entry.pending)title.append(el('span','팀 미배정','viewer-project-owners'));
   if(entry.owners?.length)title.append(el('span','담당자 · '+entry.owners.join(', '),'viewer-project-owners'));
+  const progress=el('span',entry.progress==null?'확인필요':entry.progress+'%','viewer-project-percent');
+  if(entry.progress==null)progress.style.fontSize='.75rem';
   row.append(title,el('span',entry.schedule??'','viewer-project-notice'),
-   el('span',entry.client||'—','viewer-client-value'),
-   el('span',entry.progress==null?'확인필요':entry.progress+'%','viewer-project-percent'));
+   el('span',entry.client||'—','member-project-client'),progress);
   rows.append(row);
  }
  list.append(projects.length?rows:el('p','등록된 프로젝트가 없습니다.','muted'));
@@ -3988,6 +3994,10 @@ async function renderAllTeams(knownRevision=null){
    projectClients:Object.fromEntries(pending.map(row=>[row.name,row.client])),
    representativeComments:representativeData.comments.filter(item=>item.teamId===0)
   });
+  if(role==='middle_manager'&&Number(teamId)===2){
+   const homeIndex=ordered.findIndex(group=>Number(group.teamId)===2);
+   if(homeIndex>0)ordered.unshift(ordered.splice(homeIndex,1)[0]);
+  }
   renderViewerProjects(ordered);
   feedback.textContent=representative.error?'대표 프로젝트 및 코멘트 정보를 불러오지 못했습니다.':clients.error?'발주처 정보를 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.':'';
  }catch(error){
