@@ -135,8 +135,8 @@ body.chat-window{padding:0}
 .message{background:#e9f5ef}
 dialog::backdrop{background:#20372c60}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.work-content:focus-visible{outline-color:#428e76}
-.tasks td.work-delete{position:relative;padding-inline-end:66px}
-.work-delete-button{position:absolute;inset-inline-end:9px;top:50%;transform:translateY(-50%);padding:4px 7px;font-size:13px;color:#8f372e}
+.inline-work-editor .inline-work-actions{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:6px}
+.inline-work-editor .inline-work-remove{margin-inline-start:auto;color:#8f372e}
 
 .sidebar .project-row{min-width:0}
 .sidebar .selected-project{margin:0}
@@ -3297,7 +3297,7 @@ function workContentCell(task){
  }
  function startEdit(){
   cell.onclick=null;cell.onkeydown=null;cell.tabIndex=-1;
-  const form=el('form','','inline-work-editor'),field=el('textarea','','field'),actions=el('div','','actions');
+  const form=el('form','','inline-work-editor'),field=el('textarea','','field'),actions=el('div','','actions inline-work-actions');
   field.value=taskContent(task);field.rows=3;field.maxLength=6000;field.required=true;
   field.setAttribute('aria-label','업무 내용');
   const cancel=()=>{drawList();get(cell.id)?.focus();};
@@ -3309,10 +3309,19 @@ function workContentCell(task){
    if(selected===task.id)get('chatHeading').textContent=taskLabel(task);
    drawList();(get(cell.id)??get('search')).focus();
   };
+  const remove=button('삭제',e=>{
+   e.stopPropagation();
+   if(permissionAllowed('projects','delete'))removeWork(task);
+  },'btn inline-work-remove');
+  remove.setAttribute('aria-label',taskLabel(task)+' 업무 삭제');
+  if(!permissionAllowed('projects','delete')){
+   remove.disabled=true;
+   remove.title='업무 삭제 권한이 없습니다.';
+  }
   actions.append(el('button','저장','btn primary'),button('취소',e=>{
    e.stopPropagation();
    cancel();
-  }));
+  }),remove);
   form.append(field,actions);cell.replaceChildren(form);field.focus();
  }
  showPreview();return cell;
@@ -4229,11 +4238,6 @@ function drawList(){
   chatButton.setAttribute('aria-label',taskLabel(t)+' · '+label);chat.append(chatButton);
   const content=workContentCell(t);
   if(reordering){content.classList.add('work-reorder');content.append(reorderControls(t,index,visible));}
-  else if(role){
-   content.classList.add('work-delete');
-   const remove=button('삭제',e=>{e.stopPropagation();removeWork(t);},'btn work-delete-button');
-   remove.setAttribute('aria-label',taskLabel(t)+' 업무 삭제');content.append(remove);
-  }
   row.append(el('td',t.stage),el('td',t.category),el('td',t.owner),content,taskDueCell(t),status,chat);
   ['설계 단계','업무 구분','담당자','업무 내용','기한','진행상태','채팅'].forEach((label,i)=>{row.cells[i].dataset.mobileLabel=label;});
   return row;
@@ -6795,7 +6799,7 @@ const permissionBoards=[
  ['projects','업무 보드',boardMemberRoles,[
   ['add','업무 등록',boardMemberRoles,'#add'],
   ['edit','업무 내용·진행상태 수정',boardMemberRoles,'[id^="work-content-"], [id^="task-status-"], [id^="task-reviewer-"], .inline-work-editor'],
-  ['delete','업무 삭제',boardMemberRoles,'.work-delete-button'],
+  ['delete','업무 삭제',boardMemberRoles,'.inline-work-remove:not(:disabled)'],
   ['notice','공지·메모 수정',boardMemberRoles,'#noticeEdit, #memoEdit'],
   ['chat','업무 채팅 작성',boardMemberRoles,'#chatInput'],
   ['settings','프로젝트 설정',boardManagerRoles,'#settingsOpen'],
