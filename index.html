@@ -1692,6 +1692,13 @@ dialog::backdrop { background: #1a151875; }
  .project-comment-row .representative-comment{min-width:8em}
 }
 </style>
+<style>
+@media (min-width:761px){
+ .viewer-project-link,.viewer-project-columns,.project-comment-thread{
+  grid-template-columns:minmax(0,.7fr) minmax(0,1.91fr) minmax(140px,.39fr) 4.75rem;
+ }
+}
+</style>
 <div id="studioProjects"></div>
 </main>
 <main id="teamChatView" aria-labelledby="teamChatHeading" hidden>
