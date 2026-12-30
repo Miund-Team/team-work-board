@@ -1559,6 +1559,14 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
  #loginPanel .pc-version-download{display:none!important}
 }
 </style>
+<style>
+@media(max-width:760px){
+ #loginPanel #loginHeading{
+  font-size:clamp(13px,calc((100vw - 84px) / 16),25px);
+  line-height:1.3;letter-spacing:-.035em;white-space:nowrap;
+ }
+}
+</style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">미우앤디자인 설계실 업무보드</h1>
 <form id="loginForm"><label for="email">팀원 이메일</label><input class="field" type="email" id="email" autocomplete="username" required>
