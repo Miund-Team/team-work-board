@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#203b32">
 <meta name="apple-mobile-web-app-title" content="Miu&amp;D">
-<link rel="manifest" href="./manifest.webmanifest?v=miud-rounded">
-<link rel="apple-touch-icon" href="./app-icon-192.png?v=miud-rounded">
+<link rel="manifest" href="./manifest.webmanifest?v=miud-md">
+<link rel="apple-touch-icon" href="./app-icon-192.png?v=miud-md">
 <meta name="referrer" content="no-referrer">
 <title>미우앤디자인 설계실 업무보드</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous">
@@ -1550,14 +1550,20 @@ body:has(>#loginPanel:not([hidden])){
  margin:0;padding:48px 16px;
 }
 body>#loginPanel:not([hidden]){
- box-sizing:border-box;width:min(484px,100%);margin:0;
+ box-sizing:border-box;width:min(484px,100%);margin:0 0 clamp(16px,5dvh,48px);
+}
+</style>
+<style>
+body.standalone-board #loginPanel .pc-version-download{display:none!important}
+@media (display-mode:standalone){
+ #loginPanel .pc-version-download{display:none!important}
 }
 </style>
 <section class="login" id="loginPanel" aria-labelledby="loginHeading">
 <h1 id="loginHeading">미우앤디자인 설계실 업무보드</h1>
 <form id="loginForm"><label for="email">팀원 이메일</label><input class="field" type="email" id="email" autocomplete="username" required>
 <label for="password">비밀번호</label><input class="field" type="password" id="password" autocomplete="current-password" required>
-<div class="actions login-actions"><button class="btn primary" id="loginButton">로그인</button><button class="btn" type="button" id="passwordFind">비밀번호 찾기</button><button class="btn install-app-button" type="button" data-install-app hidden>모바일 버전</button><a class="btn" style="text-decoration:none" href="./MiundWorkBoard-Setup.exe" download title="Windows PC 설치 파일 내려받기">PC버전</a></div></form>
+<div class="actions login-actions"><button class="btn primary" id="loginButton">로그인</button><button class="btn" type="button" id="passwordFind">비밀번호 찾기</button><button class="btn install-app-button" type="button" data-install-app hidden>모바일 버전</button><a class="btn pc-version-download" style="text-decoration:none" href="./MiundWorkBoard-Setup.exe" download title="Windows PC 설치 파일 내려받기">PC버전</a></div></form>
 <p class="feedback" id="authNotice" role="status"></p>
 <footer class="login-policy-links" aria-label="정책 문서"><a href="privacy.html">개인정보처리방침</a><a href="terms.html">서비스 이용약관</a></footer>
 </section>
