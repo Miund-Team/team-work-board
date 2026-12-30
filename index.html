@@ -1955,13 +1955,20 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 <p class="feedback" id="lengthFeedback" role="status"></p>
 <button class="btn utility-reset" id="lengthReset" type="button">초기화</button>
 </section></div></div></main>
+<style>
+.game-join-lobby:not([hidden]){display:grid;place-items:center;min-height:min(58dvh,480px)}
+#bingoParticipantView:not([hidden]){display:grid;row-gap:8px}
+</style>
 <main id="racingView" hidden>
 <header class="top"><h1>초성게임</h1></header>
+<p class="feedback" id="raceError" role="status"></p>
+<section id="raceLobby" class="utility-card game-join-lobby" aria-label="초성게임 참가"><button class="btn primary" id="raceJoin" type="button">참가하기</button></section>
+<div id="raceParticipantView" hidden>
 <div class="race-settings">
- <button class="btn primary" id="raceJoin" type="button">참가하기</button><button class="btn" id="raceLeave" type="button">참가 취소</button>
+ <button class="btn" id="raceLeave" type="button">참가 취소</button>
  <div class="race-setting"><label for="raceLength">글자 수</label><input id="raceLength" class="field" type="number" min="1" max="12" step="1" value="2"></div>
  <div class="race-setting"><label for="raceSeconds">게임 시간(초)</label><input id="raceSeconds" class="field" type="number" min="1" max="300" step="1" value="40"></div>
- <button id="raceStart" class="btn primary" type="button">시작</button><button id="raceStop" class="btn" type="button">중지</button><button id="raceRestart" class="btn" type="button">다시 시작</button><button id="raceReset" class="btn" type="button">초기화</button>
+ <button id="raceStart" class="btn primary" type="button">시작</button><button id="raceStop" class="btn" type="button">중지</button><button id="raceRestart" class="btn" type="button">다시 시작</button><button id="raceReset" class="btn" type="button">초기화</button><button id="raceFullReset" class="btn danger" type="button">참가자·게임 전체 초기화</button>
 </div>
 <p id="raceRoster" class="muted race-roster" aria-live="polite"></p>
 <div class="race-host-controls" id="raceHostControls" hidden>
@@ -1969,7 +1976,6 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 </div>
 <div class="race-round"><div class="race-prompt"><p class="muted">초성</p><div class="race-target" id="raceTarget">—</div></div><div class="race-time"><p class="muted">남은 시간</p><div class="race-clock" id="raceClock">—</div></div></div>
 <p class="race-summary" id="raceSummary" role="status"></p><section class="race-finale" id="raceFinale" aria-labelledby="raceWinner" hidden><div id="raceSparks" aria-hidden="true"></div><h2 id="raceWinner"></h2><p id="raceWinnerScore"></p></section>
-<p class="feedback" id="raceError" role="status"></p>
 <form class="race-answer-form" id="raceAnswerForm"><div><label for="raceAnswer">내 답안</label><input id="raceAnswer" class="field" placeholder="초성에 맞는 단어" maxlength="12" required></div><button id="raceSendAnswer" class="btn primary">답안 제출</button></form>
 <div class="race-players" id="racePlayers"></div>
 <section class="race-chat" aria-labelledby="raceChatTitle">
@@ -1980,14 +1986,17 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
   <button class="btn primary">보내기</button>
  </form>
 </section>
+</div>
 </main>
 <main id="bingoView" aria-labelledby="bingoHeading" hidden>
 <header class="top"><div><h1 id="bingoHeading">빙고게임</h1></div></header>
+<p id="bingoError" class="feedback" role="status"></p>
+<section id="bingoLobby" class="utility-card game-join-lobby" aria-label="빙고 참가"><button id="bingoJoin" class="btn primary" type="button">참가하기</button></section>
+<div id="bingoParticipantView" hidden>
 <div class="bingo-summary">
 <div><span>상태</span><strong id="bingoPhase"></strong></div><div id="bingoTopicCard"><span>주제</span><strong id="bingoTopic"></strong></div>
 <div><span>입력 남은 시간</span><strong id="bingoTimer"></strong></div>
 </div>
-<p id="bingoError" class="feedback" role="status"></p>
 <section class="race-finale" id="bingoFinale" aria-labelledby="bingoWinner" role="status" hidden><div id="bingoSparks" aria-hidden="true"></div><h2 id="bingoWinner"></h2><p id="bingoWinnerScore"></p></section>
 <form id="bingoSettings" class="utility-card bingo-settings-card" hidden><div class="bingo-settings">
 <div><label for="bingoMinutes">입력 제한시간 (분)</label><input class="field" id="bingoMinutes" type="number" min="1" max="5" value="5" required></div>
@@ -2001,7 +2010,7 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 <form id="bingoCallForm" class="bingo-call"><div><label for="bingoWord">호출할 단어</label><input id="bingoWord" class="field" maxlength="60" required></div><button class="btn primary" id="bingoCall" type="submit">호출</button></form>
 </section></div><div class="bingo-stack">
 <section class="utility-card bingo-fixed-card" aria-labelledby="bingoPlayersHeading">
-<div class="bingo-section-head"><h2 id="bingoPlayersHeading">참가자</h2><div class="actions"><button id="bingoJoin" class="btn primary" type="button">참가</button><button id="bingoLeave" class="btn" type="button" hidden>나가기</button><button id="bingoReset" class="btn" type="button" hidden>게임 초기화</button><button id="bingoAdminReset" class="btn danger" type="button" hidden>참가자·게임 초기화</button></div></div>
+<div class="bingo-section-head"><h2 id="bingoPlayersHeading">참가자</h2><div class="actions"><button id="bingoLeave" class="btn" type="button" hidden>나가기</button><button id="bingoReset" class="btn" type="button" hidden>게임 초기화</button><button id="bingoAdminReset" class="btn danger" type="button">참가자·게임 전체 초기화</button></div></div>
 <div id="bingoHostTransfer" class="bingo-host-transfer" hidden>
 <label class="sr-only" for="bingoNextHost">다음 방장</label><select class="field" id="bingoNextHost"></select>
 <button class="btn" type="button" id="bingoPassHost">방장 넘기기</button></div>
@@ -2019,6 +2028,7 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
   <button class="btn primary">보내기</button>
  </form>
 </section>
+</div>
 </main>
 
 </div>
@@ -5108,13 +5118,19 @@ function showRaceFireworks(host=get('raceSparks')){
  }
 }
 let raceCelebrationId=null;
+function showRaceParticipant(){
+ const joined=Boolean(raceState?.players.some(player=>player.id===user?.id));
+ get('raceLobby').hidden=joined;
+ get('raceParticipantView').hidden=!joined;
+ return joined;
+}
 function renderRaceClock(){
+ if(!showRaceParticipant())return;
  const round=raceState?.round,now=raceNow(),running=raceIsRunning(now);
  const remaining=running?Math.max(0,Math.ceil((Date.parse(round.deadline)-now)/1000)):0;
  get('raceClock').textContent=round?remaining+'초':'—';
  const participants=round?.players??raceState?.players??[],answers=round?.answers??[];
  const joined=raceState?.players.some(player=>player.id===user?.id),host=raceCanHost();
- get('raceJoin').disabled=!raceState||running||joined;
  get('raceLeave').disabled=!joined||running;
  get('raceStart').disabled=!host||running||!raceState?.players.length;
  get('raceRestart').disabled=!host||!round||!raceState?.players.length;
@@ -5140,6 +5156,8 @@ function renderRaceClock(){
  }else get('raceSummary').textContent=running?'자기 계정으로 초성에 맞는 단어를 입력하세요.':round?'게임이 중지되었습니다.':'참가 후 진행자가 게임을 시작할 수 있습니다.';
 }
 function renderRacing(){
+ if(!showRaceParticipant())return;
+ get("raceFullReset").hidden=!permissionAllowed("racing","play");
  const round=raceState?.round,participants=round?.players??raceState?.players??[],answers=round?.answers??[];
  get('raceTarget').textContent=round?.target??'—';
  const roster=raceState?.players??[],hostId=raceHostId();
@@ -5206,6 +5224,9 @@ get('raceStart').onclick=()=>void raceAction('start',raceSettings());
 get('raceRestart').onclick=()=>void raceAction('restart',raceSettings());
 get('raceStop').onclick=()=>void raceAction('stop');
 get('raceReset').onclick=()=>void raceAction('reset');
+get('raceFullReset').onclick=()=>{
+ if(permissionAllowed('racing','play')&&window.confirm('초성게임 참가자와 게임 기록을 모두 초기화할까요?'))void raceAction('full_reset');
+};
 get('raceAnswerForm').onsubmit=async e=>{
  e.preventDefault();const input=get('raceAnswer'),text=input.value.trim(),roundId=raceState?.round?.id;
  if(text&&roundId&&await raceAction('answer',{text,roundId})){input.value='';input.focus();}
@@ -6010,7 +6031,7 @@ get('bingoSettings').onsubmit=event=>{
  void editBingo('start',{minutes,target,topics});
 };
 get('bingoAdminReset').onclick=async()=>{
- if(role!=='admin'||!window.confirm('참가자 전원을 내보내고 빙고판과 호출 기록을 초기화할까요?'))return;
+ if(!permissionAllowed('bingo','play')||!window.confirm('참가자 전원을 내보내고 빙고판과 호출 기록을 초기화할까요?'))return;
  if(await editBingo('admin_reset'))get('bingoWord').value='';
 };
 get('bingoReset').onclick=()=>{
@@ -6073,15 +6094,22 @@ function renderBingoChat(force=false){
 
 function renderBingo(){
  if(!user||activePage!=='bingo')return;
+ const game=bingoRead(),id=user.id;
+ const me=game.players.find(player=>player.id===id);
+ get('bingoLobby').hidden=Boolean(me);
+ get('bingoParticipantView').hidden=!me;
+ if(!me){
+  bingoRendered='';
+  return;
+ }
  renderBingoChat();
- const game=bingoRead(),phase=bingoPhase(game),id=user.id;
+ const phase=bingoPhase(game);
  const remain=phase==='input'?Math.max(0,Math.ceil((Date.parse(game.deadline)-Date.now()-bingoOffset)/1000)):0;
  const timer=phase==='input'?Math.floor(remain/60)+':'+String(remain%60).padStart(2,'0'):'—';
  if(get('bingoTimer').textContent!==timer)get('bingoTimer').textContent=timer;
  const signature=JSON.stringify([id,phase,game]);
  if(signature===bingoRendered)return;
  bingoRendered=signature;
- const me=game.players.find(player=>player.id===id);
  const hostId=game.hostId??game.players[0]?.id;
  const host=hostId===id,waiting=phase==='waiting',current=phase==='playing'?game.players[game.turn]:null;
  const candidates=game.players.filter(player=>player.id!==hostId);
@@ -6118,9 +6146,8 @@ function renderBingo(){
   input.dataset.tone=!me||waiting?'':score.duplicates.has(index)?'duplicate':phase==='input'?'':score.inLine.has(index)?'line':score.marked.has(index)?'marked':!bingoWordKey(value)?'empty':'locked';
  });
  get('bingoWord').disabled=current?.id!==id;get('bingoCall').disabled=current?.id!==id;
- get('bingoJoin').hidden=Boolean(me)||!waiting;get('bingoJoin').disabled=game.players.length>=bingoMaxPlayers;
  get('bingoLeave').hidden=!me||!waiting;get('bingoReset').hidden=!host||waiting;
- get('bingoAdminReset').hidden=role!=='admin';get('bingoAdminReset').disabled=!game.players.length;
+ get('bingoAdminReset').hidden=!permissionAllowed('bingo','play');get('bingoAdminReset').disabled=!game.players.length;
  const settings=get('bingoSettings');
  if(settings.hidden&&host&&waiting){
   get('bingoMinutes').value=game.minutes;get('bingoTarget').value=game.target;
@@ -6962,7 +6989,7 @@ const permissionBoards=[
  ['bingo','빙고게임',boardMemberRoles,[
   ['play','게임 참가·호출',boardMemberRoles,'#bingoJoin, #bingoCallForm'],
   ['chat','게임 채팅',boardMemberRoles,'#bingoChatForm'],
-  ['reset','관리자 초기화',administrator,'#bingoAdminReset, #bingoChatReset'],
+  ['reset','관리자 초기화',administrator,'#bingoChatReset'],
  ]],
  ['childcareLaw','어린이집 설치 법규',previewRoles,[]],
  ['childcare','보육실 면적 계산',previewRoles,[]],
