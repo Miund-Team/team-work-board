@@ -1655,6 +1655,43 @@ dialog::backdrop { background: #1a151875; }
 .viewer-project-link>.viewer-project-detail-button::before{display:none}
 .representative-project-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 </style>
+<style>
+@media (max-width:760px){
+ .viewer-projects{overflow:visible;min-width:0}
+ .viewer-project-list{min-width:0;gap:10px}
+ .viewer-project-columns{display:none}
+ .viewer-project-link{
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:8px 12px;
+  padding:12px;
+  min-width:0;
+ }
+ .viewer-project-link>:not(:first-child)::before{content:none}
+ .viewer-project-link>:is(.viewer-project-open,.viewer-project-name){grid-area:1 / 1;min-width:0;padding:0;font-size:1rem}
+ .viewer-project-link>.viewer-project-percent{
+  grid-area:1 / 2;align-self:start;min-width:54px;min-height:32px;
+  padding:5px 8px!important;border-radius:8px;background:var(--accent-soft,#f1f3f1)!important
+ }
+ .viewer-project-link>.viewer-project-detail-button{display:none}
+ .viewer-project-link>:is(.viewer-client-cell,.member-project-client,.viewer-project-notice){
+  grid-column:1 / -1;min-width:0;padding:0;text-align:left
+ }
+ .viewer-project-link>:is(.viewer-client-cell,.member-project-client){grid-row:2}
+ .viewer-project-link>.viewer-project-notice{grid-row:3;min-height:auto}
+ .viewer-project-link>.viewer-project-notice:empty{display:none}
+ .viewer-project-link>:is(.viewer-client-cell,.member-project-client,.viewer-project-notice)::before{
+  position:static;display:block;border:0;font-size:.72rem;font-weight:700;color:var(--muted,#536a5e)
+ }
+ .viewer-project-link>:is(.viewer-client-cell,.member-project-client)::before{content:'발주처'}
+ .viewer-project-link>.viewer-project-notice::before{content:'전체 일정';margin-bottom:3px}
+ .viewer-project-link>.pending-project-schedule{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .viewer-project-link>.pending-project-schedule::before{grid-column:1 / -1}
+ .viewer-project-link .viewer-client-value{display:block;white-space:pre-wrap}
+ .project-comment-thread{grid-template-columns:minmax(0,1fr);padding:4px 8px}
+ .project-comment-row{flex-wrap:wrap}
+ .project-comment-row .representative-comment{min-width:8em}
+}
+</style>
 <div id="studioProjects"></div>
 </main>
 <main id="teamChatView" aria-labelledby="teamChatHeading" hidden>
