@@ -1179,7 +1179,8 @@ dialog::backdrop { background: #1a151875; }
  display: block;
  resize: none;
  overflow: hidden;
- white-space: pre;
+ white-space: pre-wrap;
+ overflow-wrap: anywhere;
  line-height: 1.12;
 }
 
@@ -1188,8 +1189,10 @@ dialog::backdrop { background: #1a151875; }
  inset: 0 auto auto 0;
  visibility: hidden;
  pointer-events: none;
+ box-sizing: content-box;
  line-height: 1.12;
- white-space: pre;
+ white-space: pre-wrap;
+ overflow-wrap: anywhere;
 }
 </style>
 <style>
@@ -5891,7 +5894,6 @@ function analyzeBingo(board,called){
 }
 
 const bingoErrors={
- BINGO_JOIN_UNAVAILABLE:'게임이 진행 중이거나 참가자가 8명입니다.',
  BINGO_GAME_RUNNING:'게임이 이미 진행 중입니다.',
  BINGO_HOST_REQUIRED:'방장만 게임을 설정하거나 방장을 넘길 수 있습니다.',
  BINGO_INVALID_HOST:'방장을 넘길 참가자를 다시 선택해 주세요.',
@@ -5904,6 +5906,12 @@ const bingoErrors={
  BINGO_ADMIN_REQUIRED:'관리자만 이 초기화를 할 수 있습니다.',
  BINGO_CHAT_AUTHOR_REQUIRED:'본인의 메시지만 수정하거나 삭제할 수 있습니다.'
 };
+function bingoJoinErrorMessage(game){
+ const phase=bingoPhase(game);
+ if(phase==='input'||phase==='playing')return '현재 참가할 수 없습니다. 다음 게임을 기다려 주세요.';
+ if(game.players.length>=bingoMaxPlayers)return '참가 인원이 8명으로 가득 찼습니다.';
+ return '참가하기를 다시 눌러 주세요.';
+}
 function bingoErrorMessage(error){
  const known=bingoErrors[error?.message];
  if(known)return known;
@@ -5932,7 +5940,14 @@ function editBingo(action,details={}){
    if(ok)get('bingoError').textContent='';
    return ok;
   }catch(error){
-   if(session===bingoSession)get('bingoError').textContent=bingoErrorMessage(error);
+   if(action==='join'&&error?.message==='BINGO_JOIN_UNAVAILABLE'&&session===bingoSession){
+    try{
+     await requestBingo('read',{revision:bingoRevision},session);
+     if(session===bingoSession)get('bingoError').textContent=bingoJoinErrorMessage(bingoRead());
+    }catch{
+     if(session===bingoSession)get('bingoError').textContent='현재 참가할 수 없습니다. 잠시 뒤 다시 시도해 주세요.';
+    }
+   }else if(session===bingoSession)get('bingoError').textContent=bingoErrorMessage(error);
    return false;
   }
  };
@@ -5950,33 +5965,8 @@ async function refreshBingo(){
 const bingoTextMeasure=el('span','','bingo-text-measure');
 bingoTextMeasure.setAttribute('aria-hidden','true');
 document.body.append(bingoTextMeasure);
-const bingoCellSegmenter=new Intl.Segmenter('ko',{granularity:'grapheme'});
 function bingoCellText(value){
  return value.replace(/[\r\n]/g,'');
-}
-function wrapBingoCell(value){
- const lines=[];
- let line='',count=0;
- for(const {segment} of bingoCellSegmenter.segment(bingoCellText(value).slice(0,60))){
-  line+=segment;
-  if(++count===4){lines.push(line);line='';count=0;}
- }
- if(line)lines.push(line);
- return lines.join('\n');
-}
-function updateBingoCellInput(input){
- const offset=bingoCellText(input.value.slice(0,input.selectionStart)).length;
- const wrapped=wrapBingoCell(input.value);
- if(input.value!==wrapped){
-  input.value=wrapped;
-  let position=0,characters=0;
-  while(position<wrapped.length&&characters<offset){
-   if(wrapped[position]!=='\n')characters++;
-   position++;
-  }
-  input.setSelectionRange(position,position);
- }
- fitBingoCell(input);
 }
 function fitBingoCell(input){
  if(!input.clientHeight)return;
@@ -6003,11 +5993,10 @@ function fitBingoCell(input){
 }
 const bingoInputs=Array.from({length:25},(_,index)=>{
  const input=el('textarea','','field');
- input.rows=1;input.wrap='off';input.autocomplete='off';
- input.oninput=event=>{if(!event.isComposing)updateBingoCellInput(input);};
- input.oncompositionend=()=>updateBingoCellInput(input);
+ input.rows=1;input.wrap='soft';input.autocomplete='off';input.maxLength=60;
+ input.oninput=()=>fitBingoCell(input);
  input.onkeydown=event=>{
-  if(event.key==='Enter'&&!event.isComposing){
+  if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229){
    event.preventDefault();
    input.blur();
   }
@@ -6137,16 +6126,15 @@ function renderBingo(){
  get('bingoBoard').hidden=!me;get('bingoCallForm').hidden=!me;
  bingoInputs.forEach((input,index)=>{
   const value=me?.board[index]??'';
-  const wrapped=wrapBingoCell(value);
-  if((document.activeElement!==input||phase!=='input')&&input.value!==wrapped){
-   input.value=wrapped;
+  if((document.activeElement!==input||phase!=='input')&&input.value!==value){
+   input.value=value;
    fitBingoCell(input);
   }
   input.readOnly=phase!=='input'||!me;
   input.dataset.tone=!me||waiting?'':score.duplicates.has(index)?'duplicate':phase==='input'?'':score.inLine.has(index)?'line':score.marked.has(index)?'marked':!bingoWordKey(value)?'empty':'locked';
  });
  get('bingoWord').disabled=current?.id!==id;get('bingoCall').disabled=current?.id!==id;
- get('bingoLeave').hidden=!me||!waiting;get('bingoReset').hidden=!host||waiting;
+ get('bingoLeave').hidden=!me||(!waiting&&phase!=='finished');get('bingoReset').hidden=!host||waiting;
  get('bingoAdminReset').hidden=!permissionAllowed('bingo','play');get('bingoAdminReset').disabled=!game.players.length;
  const settings=get('bingoSettings');
  if(settings.hidden&&host&&waiting){
