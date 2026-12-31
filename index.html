@@ -1703,6 +1703,7 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 .viewer-project-group>h2{font-size:18px;margin:0}
 .viewer-projects{overflow-x:auto}
 .viewer-project-list{display:grid;gap:6px;min-width:620px}
+.viewer-project-list[hidden],.viewer-project-list-empty[hidden]{display:none!important}
 .viewer-project-link,.viewer-project-columns{--viewer-column-gap:14px;display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,2.02fr) minmax(100px,.28fr) 4.75rem;align-items:stretch;gap:var(--viewer-column-gap);padding-inline:14px}
 .viewer-project-link{position:relative;min-height:48px;padding-block:11px;text-align:left;border:1px solid var(--line,#dce5dd);border-radius:10px;color:var(--ink,#23362f);background:var(--panel,#fff);cursor:pointer}
 .viewer-project-link:hover{border-color:var(--accent,#365d4e)}
@@ -3191,7 +3192,8 @@ async function refreshJointProjectList(){
   if(error||!Array.isArray(data)||request!==jointListRequest||user?.id!==account||activePage!==page)return;
   jointProjects=data;
   drawProjects();
-  if(page==='projects'||!data.length||(page==='studioAll'&&viewerProjectSelection))return;
+  if(page==='studioAll'){drawJointOverviewRows();return;}
+  if(page==='projects'||!data.length)return;
   list.append(el('h2','설계 1·2팀 공용 프로젝트'));
   for(const item of data){
    const row=el('article','','joint-project-summary');
@@ -4021,6 +4023,33 @@ function projectScheduleWithFolder(schedule,name,path){
  open.setAttribute('aria-label',name+' 프로젝트 폴더 열기');
  cell.append(schedule,open);return cell;
 }
+function drawJointOverviewRows(){
+ if(activePage!=='studioAll')return;
+ const root=get('studioProjects'),rows=root.querySelector('.viewer-project-list');
+ const heading=rows?.querySelector(':scope > .viewer-project-columns');
+ if(!heading)return;
+ rows.querySelectorAll(':scope > [data-joint-overview]').forEach(row=>row.remove());
+ const shared=jointProjects.map(entry=>{
+  const row=el('div','','viewer-project-link member-project-list-row');
+  row.dataset.jointOverview=entry.id;
+  const title=el('span','','viewer-project-name');title.append(el('strong',entry.name));
+  const progressText=entry.progress==null?'확인필요':entry.progress+'%';
+  const open=()=>void openJointBoard(entry.id);
+  const clickable=canOpenJointBoard();
+  const progress=clickable?button(progressText,open,'viewer-project-percent'):el('span',progressText,'viewer-project-percent');
+  if(clickable){
+   progress.setAttribute('aria-label',entry.name+' 업무 보드 열기 · '+progressText);
+   row.onclick=event=>{if(!event.target.closest('button'))open();};
+  }else row.style.cursor='default';
+  row.append(title,el('span',entry.schedule??'','viewer-project-notice'),
+   el('span',entry.client||'—','member-project-client'),progress);
+  return row;
+ });
+ heading.after(...shared);
+ const empty=rows.children.length===1;
+ rows.hidden=empty;
+ const message=root.querySelector('.viewer-project-list-empty');if(message)message.hidden=!empty;
+}
 function renderMemberProjectList(projects,folders){
  const list=el('div','','viewer-projects'),rows=el('div','','viewer-project-list');
  const columns=el('div','','viewer-project-columns');
@@ -4040,12 +4069,12 @@ function renderMemberProjectList(projects,folders){
    el('span',entry.client||'—','member-project-client'),progress);
   rows.append(row);
  }
- list.append(projects.length?rows:el('p','등록된 프로젝트가 없습니다.','muted'));
+ list.append(rows,el('p','등록된 프로젝트가 없습니다.','muted viewer-project-list-empty'));
  get('studioProjects').replaceChildren(list);
+ drawJointOverviewRows();
 }
 function renderViewerProjects(groups,focus=false){
- if(viewerProjectSelection)get('jointProjectList').hidden=true;
- else if(get('jointProjectList').hidden&&jointProjects.length)void refreshJointProjectList();
+ get('jointProjectList').hidden=true;
  const root=get('studioProjects');
  const group=groups.find(item=>item.teamId===viewerProjectSelection?.teamId);
  const name=viewerProjectSelection?.name;
@@ -4272,8 +4301,9 @@ function renderViewerProjects(groups,focus=false){
    if(thread)rows.append(thread);
   }
  }
- list.append(groups.some(team=>team.projects.length)?rows:el('p','등록된 프로젝트가 없습니다.','muted'));
+ list.append(rows,el('p','등록된 프로젝트가 없습니다.','muted viewer-project-list-empty'));
  root.replaceChildren(list);
+ drawJointOverviewRows();
 }
 function renderStudioGroups(groups,all){
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
