@@ -140,6 +140,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .work-content-line{display:flex;align-items:flex-start;gap:8px}
 .work-content-line .work-preview{flex:1;min-width:0;overflow-wrap:anywhere}
 .work-folder-open{flex:none;white-space:nowrap;padding:4px 7px}
+.viewer-project-link>.project-schedule-folder{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 8px}
+.project-schedule-folder::before{grid-column:1/-1}
+.project-schedule-folder .work-folder-open{justify-self:end}
+.project-folder-setting{margin-inline-start:6px}
 .work-folder-field{display:grid;gap:4px;margin-top:6px}
 .work-folder-field input{min-width:0;width:100%}
 
@@ -2123,6 +2127,12 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 <p class="feedback" id="settingsError" role="status"></p>
 <div class="actions"><button class="btn" id="settingsCancel" type="button">취소</button><button class="btn primary" id="settingsApply">저장</button></div>
 </form>
+<form id="projectFolderSettings" class="settings-editor" hidden>
+<label for="projectFolderPath" id="projectFolderLabel">작업 폴더 경로</label>
+<input class="field" id="projectFolderPath" maxlength="1024" placeholder="예: \\서버\공유폴더">
+<p class="feedback" id="projectFolderFeedback" role="status"></p>
+<div class="actions"><button class="btn" id="projectFolderCancel" type="button">닫기</button><button class="btn primary" id="projectFolderSave">저장</button></div>
+</form>
 <div class="actions"><button class="btn" id="settingsClose" type="button">닫기</button></div>
 </dialog>
 <style>
@@ -3806,7 +3816,19 @@ function editPendingProjectSchedule(group,name){
  dialog.showModal();
  field.focus();
 }
-function renderMemberProjectList(projects){
+async function readProjectFolderMap(){
+ const {data,error}=await client.rpc('read_work_board_project_folders');
+ if(error||!Array.isArray(data))throw error??new Error();
+ return new Map(data.map(row=>[progressKey(row.teamId,row.project),row.path]));
+}
+function projectScheduleWithFolder(schedule,name,path){
+ if(!window.miundOpenWorkFolder||!path||!validWorkFolder(path))return schedule;
+ const cell=el('div','','viewer-project-notice project-schedule-folder');
+ const open=button('폴더열기',()=>window.miundOpenWorkFolder(path),'btn work-folder-open');
+ open.setAttribute('aria-label',name+' 프로젝트 폴더 열기');
+ cell.append(schedule,open);return cell;
+}
+function renderMemberProjectList(projects,folders){
  const list=el('div','','viewer-projects'),rows=el('div','','viewer-project-list');
  const columns=el('div','','viewer-project-columns');
  columns.append(el('span','프로젝트 / 담당자'),el('span','전체 일정'),el('span','발주처'),el('span','진행률'));
@@ -3820,7 +3842,8 @@ function renderMemberProjectList(projects){
   if(entry.owners?.length)title.append(el('span','담당자 · '+entry.owners.join(', '),'viewer-project-owners'));
   const progress=el('span',entry.progress==null?'확인필요':entry.progress+'%','viewer-project-percent');
   if(entry.progress==null)progress.style.fontSize='.75rem';
-  row.append(title,el('span',entry.schedule??'','viewer-project-notice'),
+  const schedule=el('span',entry.schedule??'','viewer-project-notice');
+  row.append(title,projectScheduleWithFolder(schedule,entry.name,folders.get(progressKey(entry.teamId,entry.name))),
    el('span',entry.client||'—','member-project-client'),progress);
   rows.append(row);
  }
@@ -4047,7 +4070,8 @@ function renderViewerProjects(groups,focus=false){
    }
    showClientText();
    open.append(title);
-   row.append(open,notice.pendingScheduleCell??notice,clientCell,progress);
+   const scheduleCell=projectScheduleWithFolder(notice.pendingScheduleCell??notice,projectName,team.projectFolders?.get(key));
+   row.append(open,scheduleCell,clientCell,progress);
    if(!representative)row.append(arrow);
    rows.append(row);
    if(thread)rows.append(thread);
@@ -4089,12 +4113,13 @@ async function renderAllTeams(knownRevision=null){
  const feedback=get('studioFeedback');
  feedback.textContent='프로젝트 현황 불러오는 중…';
  try{
+  const foldersRequest=window.miundOpenWorkFolder?readProjectFolderMap().catch(()=>new Map()):Promise.resolve(new Map());
   if(role==='member'){
    viewerProjectSelection=null;
-   const {data,error}=await client.rpc('read_work_board_member_project_list');
+   const [{data,error},folders]=await Promise.all([client.rpc('read_work_board_member_project_list'),foldersRequest]);
    if(request!==overviewRequest||activePage!=='studioAll'||role!=='member'||!permissionAllowed('studioAll','read'))return;
    if(error||!Array.isArray(data))throw error??new Error('Project list unavailable');
-   renderMemberProjectList(data);
+   renderMemberProjectList(data,folders);
    feedback.textContent='';
    return;
   }
@@ -4102,13 +4127,13 @@ async function renderAllTeams(knownRevision=null){
   const revisionCheck=knownRevision===null?await client.rpc('read_representative_overview_revision'):null;
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
   const overviewRevision=knownRevision??revisionCheck?.data??null;
-  const [overview,progress,clients,leaveOrder,representative,archive]=await Promise.all([
+  const [overview,progress,clients,leaveOrder,representative,archive,folders]=await Promise.all([
    viewer?readViewer('overview'):client.rpc('read_team_project_overview'),
    viewer?null:client.rpc('read_project_progress'),
    client.rpc('read_work_board_project_clients'),
    viewer?client.rpc('read_work_board_viewer_owner_order'):null,
    projectOverviewAction('read'),
-   client.rpc('read_work_board_archived_projects')
+   client.rpc('read_work_board_archived_projects'),foldersRequest
   ]);
   if(request!==overviewRequest||!canReadAllTeams()||activePage!=='studioAll')return;
   const data=viewer?overview.data?.groups:overview.data;
@@ -4125,7 +4150,7 @@ async function renderAllTeams(knownRevision=null){
   if(archive.error||!Array.isArray(archive.data))throw archive.error??new Error('Archive list unavailable');
   const archivedKeys=new Set(archive.data.map(row=>progressKey(row.teamId,row.name)));
   const ordered=[...data].sort((a,b)=>Number(a.teamId)-Number(b.teamId)).map(group=>({
-   ...group,projects:group.projects.filter(name=>!archivedKeys.has(progressKey(group.teamId,name))),ownerOrder,representativeComments:representativeData.comments.filter(item=>item.teamId===group.teamId),clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
+   ...group,projectFolders:folders,projects:group.projects.filter(name=>!archivedKeys.has(progressKey(group.teamId,name))),ownerOrder,representativeComments:representativeData.comments.filter(item=>item.teamId===group.teamId),clientEditingUnavailable:Boolean(clients.error),projectClients:Object.fromEntries((clients.data??[])
     .filter(item=>item.teamId===group.teamId).map(item=>[item.project,item.client]))
   }));
   const pending=representativeData.records;
@@ -4653,6 +4678,10 @@ function drawSettings(){
    label.append(color);
   }
   const remove=button('삭제',()=>openSettingsEditor('delete',value),'btn danger');
+  if(key==='project'&&permissionAllowed('projects','settings')){
+   const folder=button('작업 폴더',()=>void openProjectFolderSettings(value),'btn project-folder-setting');
+   folder.setAttribute('aria-label',value+' 작업 폴더 설정');label.append(folder);
+  }
   row.append(label,button('이름 편집',()=>openSettingsEditor('rename',value)));
   if(key!=='status')row.append(remove);
   return row;
@@ -4699,6 +4728,40 @@ function openSettingsEditor(action,value=''){
 const settingsKind=get('settingsKind');
 settingsKind.replaceChildren(...Object.entries(settingsKinds).map(([key,label])=>option(key,label)),option('menu','메뉴 순서'));
 settingsKind.value='project';
+let projectFolderEdit=null;
+function closeProjectFolderSettings(){
+ projectFolderEdit=null;get('projectFolderSettings').hidden=true;
+}
+async function openProjectFolderSettings(name){
+ if(!user||!permissionAllowed('projects','settings'))return;
+ closeSettingsEditor();
+ const edit={name,account:user.id,team:teamId};
+ projectFolderEdit=edit;
+ const form=get('projectFolderSettings'),field=get('projectFolderPath'),saveButton=get('projectFolderSave'),feedback=get('projectFolderFeedback');
+ get('projectFolderLabel').textContent=name+' 작업 폴더 경로';
+ field.value='';field.disabled=true;saveButton.disabled=true;feedback.textContent='불러오는 중…';form.hidden=false;
+ try{
+  const folders=await readProjectFolderMap();
+  if(projectFolderEdit!==edit||user?.id!==edit.account||teamId!==edit.team)return;
+  field.value=folders.get(progressKey(edit.team,name))??'';field.disabled=false;saveButton.disabled=false;feedback.textContent='';field.focus();
+ }catch{if(projectFolderEdit===edit)feedback.textContent='작업 폴더 경로를 불러오지 못했습니다.';}
+}
+get('projectFolderCancel').onclick=closeProjectFolderSettings;
+get('settings').addEventListener('close',closeProjectFolderSettings);
+get('projectFolderSettings').onsubmit=async event=>{
+ event.preventDefault();
+ const edit=projectFolderEdit,field=get('projectFolderPath'),saveButton=get('projectFolderSave'),feedback=get('projectFolderFeedback');
+ if(!edit||edit.account!==user?.id||edit.team!==teamId||saveButton.disabled||!permissionAllowed('projects','settings'))return;
+ const path=field.value.trim().replaceAll('/',String.fromCharCode(92));
+ if(path&&!validWorkFolder(path)){feedback.textContent='드라이브 또는 서버 공유폴더의 전체 경로를 입력해 주세요.';field.focus();return;}
+ saveButton.disabled=true;feedback.textContent='저장 중…';
+ try{
+  const {error}=await client.rpc('set_work_board_project_folder',{project_name:edit.name,folder_path:path});
+  if(error)throw error;
+  if(projectFolderEdit===edit){field.value=path;feedback.textContent=path?'작업 폴더 경로를 저장했습니다.':'작업 폴더 경로를 삭제했습니다.';}
+ }catch{if(projectFolderEdit===edit)feedback.textContent='작업 폴더 경로를 저장하지 못했습니다.';}
+ finally{if(projectFolderEdit===edit)saveButton.disabled=false;}
+};
 function openProjectSettings(){
  settingsKind.querySelector('option[value=menu]').hidden=role!=='admin';
  settingsKind.value='project';
@@ -4739,7 +4802,7 @@ get('quickProjectForm').onsubmit=async event=>{
  }
 };
 get('settingsClose').onclick=()=>get('settings').close();
-settingsKind.onchange=()=>{closeSettingsEditor();drawSettings();};
+settingsKind.onchange=()=>{closeProjectFolderSettings();closeSettingsEditor();drawSettings();};
 get('settingsAdd').onclick=()=>{
  if(settingsKind.value==='menu'){void changeMenuDivider();return;}
  openSettingsEditor('add');
