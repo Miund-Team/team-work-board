@@ -1807,24 +1807,12 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 </style>
 <style>
 #jointProjectList{margin-block:12px}
-#jointProjectList[hidden],#jointProjectDialog [hidden]{display:none!important}
+#jointProjectList[hidden]{display:none!important}
 .joint-project-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto auto;align-items:center;gap:10px;padding:10px;margin-block:6px;border:1px solid var(--line);border-radius:9px;background:var(--panel,#fff)}
 .joint-project-summary .muted,.joint-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-#jointProjectDialog{width:min(860px,calc(100vw - 28px));max-height:88dvh;overflow:auto}
-.joint-notes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.joint-task,.joint-note{padding:10px;margin-block:6px;border:1px solid var(--line);border-radius:9px}
-.joint-task .actions,.joint-note .actions{margin-block:5px}
-.joint-editor{display:grid;gap:8px;margin-block:10px}
-.joint-editor label{display:grid;gap:3px}
-@media(max-width:690px){.joint-project-summary,.joint-notes{grid-template-columns:1fr}.joint-project-summary .actions{justify-content:start}}
 </style>
 <section id="jointProjectList" hidden aria-label="설계 1·2팀 공용 프로젝트"></section>
-<dialog id="jointProjectDialog" aria-labelledby="jointProjectTitle">
- <header class="top"><div><small>설계 1·2팀 공용 업무보드</small><h2 id="jointProjectTitle"></h2></div>
- <div class="actions"><button class="btn" id="jointProjectRefresh" type="button">새로고침</button><button class="btn" id="jointProjectClose" type="button">닫기</button></div></header>
- <p class="feedback" id="jointProjectFeedback" role="status"></p>
- <div id="jointProjectBody"></div>
-</dialog>
+
 <div id="studioProjects"></div>
 </main>
 <main id="teamChatView" aria-labelledby="teamChatHeading" hidden>
@@ -2539,6 +2527,7 @@ function acknowledgeProjectActivity(name){
 let archivedOwnProjects=new Set();
 function activeOwnProjects(){return choices('project').filter(name=>!archivedOwnProjects.has(name));}
 function applyBoard(data){
+ if(jointBoard)return;
  if(data.revision<revision||data.sharedRevision<sharedRevision)return;
  initializeProjectActivity(data.board.tasks);
  checkAssignmentNotices(data.board.tasks,data.board.catalog.status[3]);
@@ -2570,6 +2559,7 @@ function editingBoard(){
 }
 let boardRevisionCheckAvailable=true;
 async function refresh(force=false){
+ if(jointBoard){try{await refreshJointBoard(force);}catch{get('feedback').textContent='공용 업무보드를 새로고침하지 못했습니다.';}return;}
  if(!user||isBoardViewer()||refreshing)return;
  if(!force&&editingBoard()){pending=true;return;}
  refreshing=true;
@@ -2600,6 +2590,7 @@ async function refresh(force=false){
  }finally{refreshing=false;}
 }
 async function save(chatChange=null){
+ if(jointBoard)return saveJointBoard(chatChange);
  if(isBoardViewer())return false;
  if(!user||saving)return;
  const snapshot=chatChange?null:structuredClone({tasks,catalog,statusColors,projectNotices,projectMemos,sidebarOrder,suggestions,resources,boardAlerts,leaveData});
@@ -2657,9 +2648,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMobileB
 for(const query of ['(max-width:760px)','(orientation:portrait)'])matchMedia(query).addEventListener('change',()=>closeMobileBoardMenu(false));
 
 function clearSession(){
- const jointDialog=get('jointProjectDialog');
- if(jointDialog.open)jointDialog.close();
- jointRequest++;jointListRequest++;jointBoard=null;
+ jointRequest++;jointListRequest++;jointBoard=null;jointProjects=[];
  archivedOwnProjects=new Set();
  get('permissionDialog').close();
  get('permissionPreviewRules').textContent='';
@@ -3068,8 +3057,10 @@ function publicMenuItems(order=sharedMenuOrder){
 }
 function menuItems(){
  if(isBoardViewer())return viewerPages.slice(1).map(key=>({...boardPages.find(item=>item.key===key),page:key}));
- const projects=activeOwnProjects().map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
- return [...projects,...publicMenuItems()];
+ const names=jointBoard?jointBoard.own.catalog.project.filter(name=>!archivedOwnProjects.has(name)):activeOwnProjects();
+ const projects=names.map(name=>({key:projectMenuKey(name),label:name,page:'projects'}));
+ const common=canOpenJointBoard()?jointProjects.map(item=>({label:item.name,page:'projects',jointId:item.id})):[];
+ return [...projects,...common,...publicMenuItems()];
 }
 function resetSharedMenu(){
  sharedMenuSession++;sharedMenuOrder=[];sharedMenuRevision=-1;sharedMenuLoading=false;sharedMenuSaving=false;
@@ -3183,7 +3174,7 @@ function updateWinterTitleDecoration(page){
  if(heading)heading.dataset.winterDecoration=winterTitleByPage.get(page);
  updateSeasonTitleDecoration(page);
 }
-let jointBoard=null,jointRequest=0,jointSaving=false,jointEditor=null,jointChatTask=null,jointListRequest=0;
+let jointBoard=null,jointRequest=0,jointLoading=false,jointListRequest=0,jointProjects=[];
 const jointStatuses=['보류','작업준비','작업중','검토요청','검토중','검토완료','수정중','업무요청','완료'];
 function canOpenJointBoard(){
  return [1,2].includes(Number(teamId))&&permissionAllowed('projects','read');
@@ -3194,174 +3185,105 @@ function canRegisterJointProject(){
 async function refreshJointProjectList(){
  const list=get('jointProjectList'),request=++jointListRequest,account=user?.id,page=activePage;
  list.hidden=true;list.replaceChildren();
- if(!account||!['studio','studioAll'].includes(page))return;
+ if(!account||!['studio','studioAll','projects'].includes(page))return;
  try{
   const {data,error}=await client.rpc('list_work_board_joint_projects');
-  if(error||!Array.isArray(data)||request!==jointListRequest||user?.id!==account||activePage!==page||!data.length)return;
+  if(error||!Array.isArray(data)||request!==jointListRequest||user?.id!==account||activePage!==page)return;
+  jointProjects=data;
+  drawProjects();
+  if(page==='projects'||!data.length||(page==='studioAll'&&viewerProjectSelection))return;
   list.append(el('h2','설계 1·2팀 공용 프로젝트'));
-  for(const project of data){
+  for(const item of data){
    const row=el('article','','joint-project-summary');
-   row.append(el('strong',project.name),el('span',project.schedule||'—','muted'),el('span',project.progress+'%'));
-   if(canOpenJointBoard())row.append(button('업무 보드 열기',()=>void openJointBoard(project.id,project.name)));
+   row.append(el('strong',item.name),el('span',item.schedule||'—','muted'),el('span',item.progress+'%'));
+   if(canOpenJointBoard())row.append(button('업무 보드 열기',()=>void openJointBoard(item.id)));
    list.append(row);
   }
   list.hidden=false;
  }catch{}
 }
-async function openJointBoard(id,name,refresh=false){
- if(!canOpenJointBoard()||jointSaving)return;
- const request=++jointRequest,account=user?.id,dialog=get('jointProjectDialog');
- const feedback=get('jointProjectFeedback');
- if(!refresh){jointBoard=null;jointEditor=null;jointChatTask=null;}
- get('jointProjectTitle').textContent=name;
- if(!dialog.open)dialog.showModal();
- get('jointProjectBody').replaceChildren();feedback.textContent='불러오는 중…';
+function applyJointBoard(data){
+ jointBoard.revision=data.revision;
+ project=data.name;tasks=data.board.tasks;
+ projectNotices={[project]:data.board.notice||''};
+ projectMemos={[project]:data.board.memo||''};
+ catalog={...jointBoard.own.catalog,project:[project],status:jointStatuses};
+ for(const key of ['owner','stage','category'])catalog[key]=[...new Set([...(catalog[key]??[]),...tasks.map(task=>task[key]).filter(Boolean)])];
+ if(selected&&!tasks.some(task=>task.id===selected))selected=null;
+ updateOptions();drawProjects();openTask(selected,!document.hidden);
+}
+function leaveJointBoard(){
+ if(!jointBoard)return;
+ const {own}=jointBoard;
+ jointRequest++;jointBoard=null;
+ const input=get('chatInput');if(selected&&input)drafts.set(selected,input.value);
+ tasks=own.tasks;catalog=own.catalog;projectNotices=own.notices;projectMemos=own.memos;project=own.project;
+ selected=null;updateOptions();resetFilters();openTask(null);
+}
+async function openJointBoard(id){
+ if(!canOpenJointBoard()||saving||jointLoading)return;
+ if(jointBoard?.id===id){showPage('projects');return;}
+ jointLoading=true;
+ const request=++jointRequest,account=user.id;
+ const app=get('app');app.inert=true;
+ const feedback=get(activePage==='projects'?'feedback':'studioFeedback');
  try{
   const {data,error}=await client.rpc('manage_work_board_joint_project',{action:'read',details:{id}});
-  if(request!==jointRequest||user?.id!==account||!dialog.open)return;
+  if(request!==jointRequest||user?.id!==account||!canOpenJointBoard())return;
   if(error||!data?.board)throw error??new Error();
-  jointBoard=data;feedback.textContent='';drawJointBoard();
- }catch{if(request===jointRequest&&dialog.open)feedback.textContent='공용 업무보드를 불러오지 못했습니다.';}
+  leaveJointBoard();
+  const input=get('chatInput');if(selected&&input)drafts.set(selected,input.value);
+  jointBoard={id,revision:data.revision,own:{tasks,catalog,notices:projectNotices,memos:projectMemos,project}};
+  selected=null;applyJointBoard(data);resetFilters();showPage('projects');
+  get('feedback').textContent='';
+ }catch{if(user?.id===account)feedback.textContent='공용 업무보드를 열지 못했습니다.';}
+ finally{app.inert=false;jointLoading=false;}
 }
-async function changeJointBoard(action,details){
- if(!jointBoard||jointSaving||!canOpenJointBoard())return;
- const current=jointBoard,request=jointRequest,account=user?.id,feedback=get('jointProjectFeedback');
- jointSaving=true;
- const body=get('jointProjectBody');body.inert=true;
- get('jointProjectRefresh').disabled=true;feedback.textContent='저장 중…';
+async function refreshJointBoard(force=false){
+ if(!jointBoard||jointLoading||(!force&&(editingBoard()||saving||get('chatInput')?.value)))return;
+ const state=jointBoard,previous=state.revision,account=user?.id;
+ jointLoading=true;
  try{
-  const {data,error}=await client.rpc('manage_work_board_joint_project',{
-   action,details:{id:current.id,revision:current.revision,...details}
-  });
-  if(request!==jointRequest||user?.id!==account)return;
+  const {data,error}=await client.rpc('manage_work_board_joint_project',{action:'read',details:{id:state.id}});
+  if(jointBoard!==state||user?.id!==account||(!force&&(editingBoard()||saving||get('chatInput')?.value)))return;
   if(error||!data?.board)throw error??new Error();
-  jointBoard=data;jointEditor=null;
-  if(action==='task_delete'&&jointChatTask===details.taskId)jointChatTask=null;
-  feedback.textContent='';drawJointBoard();
-  void refreshJointProjectList();
+  if(force||data.revision>previous)applyJointBoard(data);
+ }finally{jointLoading=false;}
+}
+async function saveJointBoard(chatChange){
+ if(!jointBoard||saving||!canOpenJointBoard())return false;
+ const state=jointBoard,account=user.id;
+ const app=get('app'),feedback=get('feedback');
+ const payload={project_id:state.id,expected_revision:state.revision};
+ saving=true;app.inert=true;feedback.textContent='공용 업무보드에 저장 중…';
+ try{
+  const {data,error}=chatChange
+   ?await client.rpc('mutate_work_board_joint_chat',{...payload,...chatChange})
+   :await client.rpc('save_work_board_joint_board',{...payload,new_board:{
+    tasks,notice:projectNote(projectNotices,project),memo:projectNote(projectMemos,project)
+   }});
+  if(jointBoard!==state||user?.id!==account)return false;
+  if(error||!data?.board)throw error??new Error();
+  applyJointBoard(data);feedback.textContent='';return true;
  }catch(error){
-  if(request===jointRequest)feedback.textContent=error?.code==='40001'
-   ?'다른 팀원이 먼저 수정했습니다. 입력 내용을 복사해 둔 뒤 새로고침해 주세요.'
-   :'저장하지 못했습니다. 권한과 입력 내용을 확인해 주세요.';
- }finally{jointSaving=false;body.inert=false;get('jointProjectRefresh').disabled=false;}
+  if(jointBoard!==state||user?.id!==account)return false;
+  try{await refreshJointBoard(true);}catch{}
+  feedback.textContent=error?.code==='40001'
+   ?'다른 팀원이 먼저 수정했습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.'
+   :'공용 업무보드에 저장하지 못했습니다.';
+  return false;
+ }finally{saving=false;app.inert=false;}
 }
-function jointField(form,label,field){
- const wrapper=el('label',label);wrapper.append(field);form.append(wrapper);return field;
-}
-function jointTextInput(value,max,type='text'){
- const input=el('input','','field');input.type=type;input.maxLength=max;input.value=value??'';return input;
-}
-function jointTextArea(value,max,required=false){
- const input=el('textarea','','field');input.rows=3;input.maxLength=max;input.value=value??'';input.required=required;return input;
-}
-function jointEditorActions(form){
- const actions=el('div','','actions');
- const submit=el('button','저장','btn primary');submit.type='submit';
- const cancel=button('취소',()=>{jointEditor=null;drawJointBoard();});cancel.type='button';
- actions.append(submit,cancel);form.append(actions);
-}
-function drawJointBoard(){
- const body=get('jointProjectBody');
- if(!jointBoard){body.replaceChildren();return;}
- const notes=el('div','','joint-notes');
- for(const [field,label] of [['notice','공지사항'],['memo','메모']]){
-  const card=el('section','','joint-note');card.append(el('h3',label));
-  if(jointEditor?.field===field){
-   const form=el('form','','joint-editor'),input=jointField(form,label,jointTextArea(jointBoard.board[field],2000));
-   jointEditorActions(form);
-   form.onsubmit=e=>{e.preventDefault();void changeJointBoard('note',{field,text:input.value});};
-   card.append(form);
-  }else{
-   const text=el('p','','joint-text');appendLinks(text,jointBoard.board[field]||'—');card.append(text);
-   if(permissionAllowed('projects','notice'))card.append(button(label+' 수정',()=>{jointEditor={field};drawJointBoard();}));
-  }
-  notes.append(card);
- }
- const tools=el('div','','actions');
- if(permissionAllowed('projects','add'))tools.append(button('업무 등록',()=>{jointEditor={task:null};drawJointBoard();},'btn primary'));
- body.replaceChildren(notes,tools);
- const taskForm=task=>{
-  const form=el('form','','joint-editor');
-  const description=jointField(form,'업무 내용',jointTextArea(task?.description,6000,true));
-  const stage=jointField(form,'설계 단계',jointTextInput(task?.stage,45));
-  const category=jointField(form,'업무 구분',jointTextInput(task?.category,45));
-  const owner=jointField(form,'담당자',jointTextInput(task?.owner,60));
-  const due=jointField(form,'기한',jointTextInput(task?.due,10,'date'));
-  const status=jointField(form,'진행상태',el('select','','field'));
-  status.replaceChildren(...jointStatuses.map(value=>option(value)));status.value=task?.status??'작업준비';
-  jointEditorActions(form);
-  form.onsubmit=e=>{
-   e.preventDefault();
-   if(!description.value.trim()){description.value='';description.reportValidity();return;}
-   void changeJointBoard(task?'task_edit':'task_add',{
-    taskId:task?.id,description:description.value,stage:stage.value,category:category.value,owner:owner.value,due:due.value,status:status.value
-   });
-  };
-  return form;
- };
- if(jointEditor?.task===null)body.append(taskForm(null));
- const work=jointBoard.board.tasks;
- if(!work.length)body.append(el('p','등록된 업무가 없습니다.','muted'));
- for(const task of work){
-  const card=el('article','','joint-task');
-  if(jointEditor?.task===task.id){card.append(taskForm(task));body.append(card);continue;}
-  const text=el('p','','joint-text');appendLinks(text,task.description);
-  card.append(el('strong',[task.stage,task.category,task.owner,task.status,task.due].filter(Boolean).join(' · ')),text);
-  const actions=el('div','','actions');
-  if(permissionAllowed('projects','edit'))actions.append(button('내용 편집',()=>{jointEditor={task:task.id};drawJointBoard();}));
-  if(permissionAllowed('projects','delete'))actions.append(button('삭제',()=>{
-   if(window.confirm('이 공용 업무와 채팅을 삭제할까요?'))void changeJointBoard('task_delete',{taskId:task.id});
-  },'btn danger'));
-  actions.append(button('채팅 '+task.chat.length,()=>{jointChatTask=jointChatTask===task.id?null:task.id;drawJointBoard();}));
-  card.append(actions);
-  if(jointChatTask===task.id){
-   const log=el('div');log.setAttribute('role','log');
-   for(const message of task.chat){
-    const entry=el('p','','joint-text');
-    entry.append(el('strong','설계 '+message.teamId+'팀 · '+message.author),el('br'));
-    appendLinks(entry,message.text);log.append(entry);
-   }
-   if(!task.chat.length)log.append(el('p','채팅 기록이 없습니다.','muted'));
-   card.append(log);
-   if(permissionAllowed('projects','chat')){
-    const form=el('form','','joint-editor'),field=jointField(form,'메시지',jointTextArea('',1000,true));
-    form.append(el('button','보내기','btn primary'));
-    form.onsubmit=e=>{e.preventDefault();if(field.value.trim())void changeJointBoard('chat',{taskId:task.id,text:field.value});};
-    card.append(form);
-   }
-  }
-  body.append(card);
- }
-}
-let jointReading=false;
-setInterval(async()=>{
- const current=jointBoard,dialog=get('jointProjectDialog');
- if(document.hidden||!dialog.open||!current||jointSaving||jointReading||jointEditor||dialog.querySelector('textarea')?.value)return;
- const request=jointRequest;
- jointReading=true;
- try{
-  const {data,error}=await client.rpc('manage_work_board_joint_project',{action:'read',details:{id:current.id}});
-  if(error||!data?.board||data.revision<=current.revision||request!==jointRequest||jointBoard!==current||
-     jointSaving||jointEditor||dialog.querySelector('textarea')?.value)return;
-  jointBoard=data;drawJointBoard();
- }catch{}finally{jointReading=false;}
-},12000);
-get('jointProjectClose').onclick=()=>{if(!jointSaving)get('jointProjectDialog').close();};
-get('jointProjectDialog').addEventListener('cancel',e=>{if(jointSaving)e.preventDefault();});
-get('jointProjectDialog').addEventListener('close',()=>{jointRequest++;jointBoard=null;jointEditor=null;jointChatTask=null;});
-get('jointProjectRefresh').onclick=()=>{
- if(jointBoard&&(!jointEditor||window.confirm('저장하지 않은 변경을 지우고 새로고침할까요?'))){
-  jointEditor=null;void openJointBoard(jointBoard.id,jointBoard.name,true);
- }
-};
 
 function showPage(page){
+ if(jointBoard&&(page!=='projects'||!canOpenJointBoard()))leaveJointBoard();
  closeMobileBoardMenu();
  if(!permissionAllowed(page,'read'))page=(isBoardViewer()?['studioAll',...viewerPages]:['studio','projects','studioAll',...boardPages.map(item=>item.key)])
   .find(key=>permissionAllowed(key,'read'))??'permissionsEmpty';
  get('permissionsEmpty').hidden=page!=='permissionsEmpty';
  updatePermissionPreview();
  activePage=page;
+ get('settingsOpen').hidden=Boolean(jointBoard)||!['admin','middle_manager'].includes(role);
  updateWinterTitleDecoration(page);
  if(page==='projects')acknowledgeProjectActivity(project);
  get('boardView').hidden=page!=='projects';
@@ -3434,13 +3356,16 @@ function drawProjects(){
    const divider=el('div','','menu-divider');
    divider.setAttribute('aria-hidden','true');return divider;
   }
-  const active=entry.page===activePage&&(entry.page!=='projects'||entry.label===project);
+  const active=entry.page===activePage&&(entry.page!=='projects'||(jointBoard?entry.jointId===jointBoard.id:!entry.jointId&&entry.label===project));
   const item=button(entry.label,()=>{
    if(entry.page!=='projects'){showPage(entry.page);return;}
+   if(entry.jointId){void openJointBoard(entry.jointId);return;}
+   leaveJointBoard();
    if(entry.label!==project){project=entry.label;resetFilters();openTask(null);}
    showPage('projects');
   },active?'project current-project':'project');
   item.title=entry.label;
+  if(entry.jointId){item.title=entry.label+' · 설계 1·2팀 공용';item.setAttribute('aria-label',item.title);}
   const hasNew=entry.page==='teamChat'?teamChatUnread:hasBoardAlert(entry.page);
   if(entry.icon||hasNew)item.replaceChildren(el('span',entry.label,'project-menu-label'));
   if(entry.icon){
@@ -3830,6 +3755,7 @@ function studioScope(owner){
 get('studioAll').onclick=()=>studioScope('');
 get('studioMine').onclick=()=>{const owner=studioMyOwner();if(owner)studioScope(owner);};
 function openStudioProject(name,owner){
+ leaveJointBoard();
  if(project!==name){project=name;openTask(null);}
  showPage('projects');
  studioScope(owner);
@@ -4118,6 +4044,8 @@ function renderMemberProjectList(projects,folders){
  get('studioProjects').replaceChildren(list);
 }
 function renderViewerProjects(groups,focus=false){
+ if(viewerProjectSelection)get('jointProjectList').hidden=true;
+ else if(get('jointProjectList').hidden&&jointProjects.length)void refreshJointProjectList();
  const root=get('studioProjects');
  const group=groups.find(item=>item.teamId===viewerProjectSelection?.teamId);
  const name=viewerProjectSelection?.name;
@@ -4573,7 +4501,7 @@ const isReviewRequestStatus=status=>status===choices('status')[3];
 async function chooseTaskReviewer(task){
  const dialog=get('reviewRequest'),select=get('reviewRequestPerson');
  const accountId=user.id,currentTeam=teamId;
- const {data,error}=await client.rpc('read_work_board_reviewers');
+ const {data,error}=await client.rpc(jointBoard?'read_work_board_joint_reviewers':'read_work_board_reviewers');
  if(user?.id!==accountId||currentTeam!==teamId||dialog.open)return null;
  if(error){
   get('feedback').textContent='검토자 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
@@ -4735,7 +4663,11 @@ function drawDetail(){
  if(chatWindowTask){
   document.title=taskLabel(t)+' · 업무 채팅';
   actions.append(button('창 닫기',()=>window.close()));
- }else actions.append(button('내용편집',()=>editTask(t)),button('새 창 열기',()=>openChatWindow(t)),button('닫기',()=>openTask(null)));
+ }else{
+  actions.append(button('내용편집',()=>editTask(t)));
+  if(!jointBoard)actions.append(button('새 창 열기',()=>openChatWindow(t)));
+  actions.append(button('닫기',()=>openTask(null)));
+ }
  const heading=el('h2',taskLabel(t));heading.id='chatHeading';
  head.append(heading,actions);detail.append(head);
  const chat=el('div','','chat task-chat'),history=el('div','','messages'),form=el('form'),label=el('label','메시지'),input=el('textarea'),send=el('div','','actions');
@@ -4794,6 +4726,14 @@ function drawDetail(){
  send.append(el('button','보내기','btn primary'));form.append(label,input,send);
  form.onsubmit=e=>{
   e.preventDefault();const text=input.value.trim();if(!text)return;
+  if(jointBoard){
+   const draft=input.value;
+   input.value='';drafts.delete(t.id);
+   void save({target_task_id:t.id,message_position:null,new_text:text}).then(ok=>{
+    if(!ok&&selected===t.id&&get('chatInput')){get('chatInput').value=draft;drafts.set(t.id,draft);}
+   });
+   return;
+  }
   t.messages.push({id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),text,authorId:user.id,author:user.email,displayName:currentNickname()||'팀원',time:new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})});
   markRead(t);
   drafts.delete(t.id);input.value='';save();messages();drawList();input.focus();
@@ -5032,6 +4972,7 @@ get('projectFolderSettings').onsubmit=async event=>{
  finally{if(projectFolderEdit===edit)saveButton.disabled=false;}
 };
 function openProjectSettings(){
+ if(jointBoard)return;
  settingsKind.querySelector('option[value=menu]').hidden=role!=='admin';
  settingsKind.value='project';
  closeSettingsEditor();drawSettings();get('settings').showModal();
