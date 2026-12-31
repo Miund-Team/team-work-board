@@ -4325,9 +4325,27 @@ function drawJointOverviewRows(){
   thread.dataset.jointOverview=entry.id;
   const form=thread.querySelector('.project-comment-form');
   if(form){
-   form.hidden=true;thread.hidden=!entry.comments?.length;
-   const toggle=button('',()=>{form.hidden=!form.hidden;thread.hidden=form.hidden&&!entry.comments?.length;if(!form.hidden)form.querySelector('input').focus();},'viewer-project-open');
-   titleCell.replaceWith(toggle);toggle.append(title);
+   const key='joint:'+entry.id,hasComments=Boolean(entry.comments?.length);
+   thread.id='joint-project-comments-'+encodeURIComponent(entry.id);
+   function setExpanded(expanded){
+    form.hidden=!expanded;thread.hidden=!expanded&&!hasComments;
+    for(const trigger of [titleToggle,scheduleToggle])trigger.setAttribute('aria-expanded',String(expanded));
+   }
+   function toggleComments(){
+    const expanded=form.hidden;
+    expandedProjectComments=expanded?key:null;
+    setExpanded(expanded);
+   }
+   const titleToggle=button('',toggleComments,'viewer-project-open');
+   titleToggle.append(title);
+   const scheduleText=entry.schedule?.trim()??'';
+   const scheduleToggle=button(scheduleText||'\u00a0',toggleComments,'viewer-project-notice');
+   titleToggle.setAttribute('aria-label',entry.name+' 코멘트 펼치기');
+   scheduleToggle.setAttribute('aria-label',entry.name+' 전체 일정 · 코멘트 펼치기'+(scheduleText?' · '+scheduleText:''));
+   for(const trigger of [titleToggle,scheduleToggle])trigger.setAttribute('aria-controls',thread.id);
+   titleCell.replaceWith(titleToggle);
+   schedule.replaceWith(projectScheduleWithFolder(scheduleToggle,entry.name,entry.path));
+   setExpanded(expandedProjectComments===key);
   }
   return [row,thread];
  });
