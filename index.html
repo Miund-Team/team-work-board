@@ -137,6 +137,11 @@ dialog::backdrop{background:#20372c60}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.work-content:focus-visible{outline-color:#428e76}
 .inline-work-editor .inline-work-actions{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:6px}
 .inline-work-editor .inline-work-remove{margin-inline-start:auto;color:#8f372e}
+.work-content-line{display:flex;align-items:flex-start;gap:8px}
+.work-content-line .work-preview{flex:1;min-width:0;overflow-wrap:anywhere}
+.work-folder-open{flex:none;white-space:nowrap;padding:4px 7px}
+.work-folder-field{display:grid;gap:4px;margin-top:6px}
+.work-folder-field input{min-width:0;width:100%}
 
 .sidebar .project-row{min-width:0}
 .sidebar .selected-project{margin:0}
@@ -3373,15 +3378,26 @@ function taskLabel(task){
  const firstLine=taskContent(task).split('\n')[0];
  return firstLine.length>65?firstLine.slice(0,65)+'…':firstLine||'업무 채팅';
 }
+function validWorkFolder(path){
+ return !/[<>:"|?*\x00-\x1f]/.test(path.slice(/^[a-z]:/i.test(path)?2:0))&&
+  (/^[a-z]:\\(?:[^\\]+(?:\\|$))*$/i.test(path)||/^\\\\[^\\]+\\[^\\]+(?:\\[^\\]+)*\\?$/.test(path));
+}
 function workContentCell(task){
  const cell=el('td','','work-content');
  cell.id='work-content-'+task.id;
  function showPreview(){
   const preview=el('span','','work-preview');
   appendLinks(preview,taskContent(task)||'—');
-  cell.replaceChildren(preview);cell.tabIndex=0;
+  const folder=typeof task.folderPath==='string'?task.folderPath:'';
+  if(window.miundOpenWorkFolder&&validWorkFolder(folder)){
+   const line=el('div','','work-content-line');
+   const open=button('폴더열기',()=>window.miundOpenWorkFolder(folder),'btn work-folder-open');
+   open.setAttribute('aria-label',taskLabel(task)+' 폴더 열기');
+   line.append(preview,open);cell.replaceChildren(line);
+  }else cell.replaceChildren(preview);
+  cell.tabIndex=0;
   cell.setAttribute('aria-label',taskLabel(task)+' · 업무 내용 편집');
-  cell.onclick=e=>{if(!e.target.closest('a'))startEdit();};
+  cell.onclick=e=>{if(!e.target.closest('a,button'))startEdit();};
   cell.onkeydown=e=>{
    if(e.target===cell&&(e.key==='Enter'||e.key===' ')){e.preventDefault();startEdit();}
   };
@@ -3391,11 +3407,24 @@ function workContentCell(task){
   const form=el('form','','inline-work-editor'),field=el('textarea','','field'),actions=el('div','','actions inline-work-actions');
   field.value=taskContent(task);field.rows=3;field.maxLength=6000;field.required=true;
   field.setAttribute('aria-label','업무 내용');
+  const folderLabel=el('label','작업 폴더 경로','work-folder-field');
+  const folderField=el('input','','field');
+  folderField.value=task.folderPath??'';folderField.maxLength=1024;
+  folderField.placeholder='예: '+String.fromCharCode(92,92)+'서버'+String.fromCharCode(92)+'공유폴더';
+  folderField.addEventListener('input',()=>folderField.setCustomValidity(''));
+  folderLabel.append(folderField);
   const cancel=()=>{drawList();get(cell.id)?.focus();};
   form.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();cancel();}};
   form.onsubmit=e=>{
    e.preventDefault();const description=field.value.trim();
    if(!description){field.value='';field.reportValidity();return;}
+   const folder=folderField.value.trim().replaceAll('/',String.fromCharCode(92));
+   if(folder&&!validWorkFolder(folder)){
+    folderField.setCustomValidity('드라이브 문자 또는 서버 공유 이름으로 시작하는 전체 폴더 경로를 입력해 주세요.');
+    folderField.reportValidity();return;
+   }
+   if(folder)task.folderPath=folder;
+   else delete task.folderPath;
    task.description=description;save();
    if(selected===task.id)get('chatHeading').textContent=taskLabel(task);
    drawList();(get(cell.id)??get('search')).focus();
@@ -3413,7 +3442,7 @@ function workContentCell(task){
    e.stopPropagation();
    cancel();
   }),remove);
-  form.append(field,actions);cell.replaceChildren(form);field.focus();
+  form.append(field,folderLabel,actions);cell.replaceChildren(form);field.focus();
  }
  showPreview();return cell;
 }
