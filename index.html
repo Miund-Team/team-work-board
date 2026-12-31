@@ -2195,6 +2195,19 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
   <div class="actions"><button id="reviewRequestCancel" class="btn" type="button">취소</button><button class="btn primary">저장하기</button></div>
  </form>
 </dialog>
+<dialog id="jointProjectSettings" aria-labelledby="jointProjectSettingsTitle">
+<form id="jointProjectSettingsForm">
+<h2 id="jointProjectSettingsTitle">프로젝트 설정</h2>
+<label for="jointProjectSettingsName">프로젝트 이름</label>
+<input id="jointProjectSettingsName" class="field" required maxlength="70">
+<p id="jointProjectSettingsFeedback" class="feedback" role="status"></p>
+<div class="actions">
+<button class="btn danger" type="button" id="jointProjectDelete">프로젝트 삭제</button>
+<button class="btn" type="button" id="jointProjectSettingsClose">닫기</button>
+<button class="btn primary" id="jointProjectSettingsSave">저장</button>
+</div>
+</form>
+</dialog>
 <dialog id="settings" aria-labelledby="settingsHeading">
 <h2 id="settingsHeading">프로젝트 설정</h2>
 <label for="settingsKind">관리할 항목</label><select class="field" id="settingsKind"></select>
@@ -2555,7 +2568,7 @@ function applyBoard(data){
  }
 }
 function editingBoard(){
- return saving||get('reviewRequest').open||get('dialog').open||get('settings').open||get('noticeDialog').open||get('suggestionDialog').open||get('resourceDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
+ return saving||get('reviewRequest').open||get('dialog').open||get('settings').open||get('jointProjectSettings').open||get('noticeDialog').open||get('suggestionDialog').open||get('resourceDialog').open||get('leaveDialog').open||get('allowanceDialog').open||!!document.querySelector('.inline-work-editor')||
   document.activeElement?.matches('#tasks select');
 }
 let boardRevisionCheckAvailable=true;
@@ -2649,6 +2662,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMobileB
 for(const query of ['(max-width:760px)','(orientation:portrait)'])matchMedia(query).addEventListener('change',()=>closeMobileBoardMenu(false));
 
 function clearSession(){
+ get('jointProjectSettings').close();
  jointRequest++;jointListRequest++;jointBoard=null;jointProjects=[];
  archivedOwnProjects=new Set();
  get('permissionDialog').close();
@@ -3180,6 +3194,62 @@ const jointStatuses=['보류','작업준비','작업중','검토요청','검토�
 function canOpenJointBoard(){
  return [1,2].includes(Number(teamId))&&permissionAllowed('projects','read');
 }
+function canManageJointProject(){
+ const activeTeam=Number(teamId);
+ return permissionAllowed('projects','settings')&&(
+  (activeTeam===1&&role==='admin')||([1,2].includes(activeTeam)&&role==='middle_manager')
+ );
+}
+function openJointProjectSettings(){
+ if(!jointBoard||!canManageJointProject()||saving)return;
+ const field=get('jointProjectSettingsName');
+ field.value=project;
+ get('jointProjectSettingsFeedback').textContent='';
+ get('jointProjectSettings').showModal();field.focus();
+}
+async function configureJointProject(operation){
+ const state=jointBoard,account=user?.id,dialog=get('jointProjectSettings');
+ if(!state||!dialog.open||!account||!canManageJointProject()||saving)return;
+ const field=get('jointProjectSettingsName'),feedback=get('jointProjectSettingsFeedback');
+ const name=field.value.trim();
+ if(operation==='rename'&&!name){field.value='';field.reportValidity();return;}
+ if(operation==='delete'&&!window.confirm('‘'+project+'’ 공용 프로젝트를 삭제할까요? 두 팀에서 사라지고 업무·공지·메모·채팅도 함께 삭제됩니다.'))return;
+ const controls=[field,get('jointProjectDelete'),get('jointProjectSettingsClose'),get('jointProjectSettingsSave')];
+ saving=true;controls.forEach(control=>control.disabled=true);feedback.textContent='처리 중…';
+ try{
+  const {data,error}=await client.rpc('configure_work_board_joint_project',{
+   project_id:state.id,expected_revision:state.revision,operation,new_name:operation==='rename'?name:null
+  });
+  if(jointBoard!==state||user?.id!==account)return;
+  if(error||!data)throw error??new Error();
+  if(data.deleted){
+   jointProjects=jointProjects.filter(item=>item.id!==state.id);
+   dialog.close();
+   showPage('studio');
+   get('studioFeedback').textContent='공용 프로젝트를 삭제했습니다.';
+   return;
+  }
+  jointProjects=jointProjects.map(item=>item.id===data.id?{...item,name:data.name}:item);
+  applyJointBoard(data);dialog.close();
+  get('feedback').textContent='프로젝트 이름을 저장했습니다.';
+ }catch(error){
+  if(jointBoard!==state||user?.id!==account)return;
+  if(error?.code==='40001'){
+   try{await refreshJointBoard(true);}catch{}
+   feedback.textContent='다른 팀원이 먼저 수정했습니다. 최신 내용을 확인하고 다시 시도해 주세요.';
+  }else if(error?.code==='23505')feedback.textContent='이미 같은 이름의 공용 프로젝트가 있습니다.';
+  else if(error?.code==='P0002'){
+   jointProjects=jointProjects.filter(item=>item.id!==state.id);
+   dialog.close();showPage('studio');
+   get('studioFeedback').textContent='이미 삭제된 공용 프로젝트입니다.';
+  }else feedback.textContent='공용 프로젝트 설정을 저장하지 못했습니다.';
+ }finally{saving=false;controls.forEach(control=>control.disabled=false);}
+}
+get('jointProjectSettingsForm').onsubmit=event=>{event.preventDefault();void configureJointProject('rename');};
+get('jointProjectDelete').onclick=()=>void configureJointProject('delete');
+get('jointProjectSettingsClose').onclick=()=>{if(!saving)get('jointProjectSettings').close();};
+get('jointProjectSettings').addEventListener('cancel',event=>{if(saving)event.preventDefault();});
+
 function canRegisterJointProject(){
  return canOpenJointBoard()&&permissionAllowed('studio','register')&&['admin','middle_manager'].includes(role);
 }
@@ -3285,7 +3355,7 @@ function showPage(page){
  get('permissionsEmpty').hidden=page!=='permissionsEmpty';
  updatePermissionPreview();
  activePage=page;
- get('settingsOpen').hidden=Boolean(jointBoard)||!['admin','middle_manager'].includes(role);
+ get('settingsOpen').hidden=jointBoard?!canManageJointProject():!['admin','middle_manager'].includes(role);
  updateWinterTitleDecoration(page);
  if(page==='projects')acknowledgeProjectActivity(project);
  get('boardView').hidden=page!=='projects';
@@ -5002,7 +5072,7 @@ get('projectFolderSettings').onsubmit=async event=>{
  finally{if(projectFolderEdit===edit)saveButton.disabled=false;}
 };
 function openProjectSettings(){
- if(jointBoard)return;
+ if(jointBoard){openJointProjectSettings();return;}
  settingsKind.querySelector('option[value=menu]').hidden=role!=='admin';
  settingsKind.value='project';
  closeSettingsEditor();drawSettings();get('settings').showModal();
