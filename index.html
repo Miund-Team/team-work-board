@@ -6955,7 +6955,7 @@ const permissionBoards=[
   ['register','프로젝트 등록',boardMemberRoles,'#studioAddProject, #quickProjectForm'],
   ['progress','진행률 설정',boardManagerRoles,'.studio-progress button[aria-label$=" 진행률 설정"]'],
  ]],
- ['studioAll','전체 프로젝트 현황',previewRoles,[['client','발주처 수정',reportRoles,'.viewer-client-value, .viewer-client-input'],['representativeRegister','대표 프로젝트 등록',['viewer'],'#representativeRegister'],['representativeComment','대표 코멘트 등록',['viewer'],'.project-comment-form'],['representativeSchedule','미배정 프로젝트 전체 일정 수정',['viewer'],'.pending-project-schedule-edit']]],
+ ['studioAll','전체 프로젝트 현황',previewRoles,[['client','발주처 수정',reportRoles,'.viewer-client-value, .viewer-client-input'],['representativeRegister','대표 프로젝트 등록·미배정 삭제',['viewer'],'#representativeRegister'],['representativeComment','대표 코멘트 등록',['viewer'],'.project-comment-form'],['representativeSchedule','미배정 프로젝트 전체 일정 수정',['viewer'],'.pending-project-schedule-edit']]],
  ['teamChat','익명 채팅방',boardMemberRoles,[
   ['write','메시지 작성',boardMemberRoles,'#teamChatForm'],
   ['reset','대화 기록 초기화',administrator,'#teamChatReset'],
@@ -6970,14 +6970,14 @@ const permissionBoards=[
  ['vendors','업체 연락처',previewRoles,[['write','업체 연락처 추가·수정·삭제',boardMemberRoles,'#vendorAdd, #vendorForm, #vendorRows td:last-child button']]],
  ['calendar','구글 캘린더',boardMemberRoles,[['connect','계정 연결·해제',boardMemberRoles,'#calendarConnect, #calendarDisconnect']]],
  ['racing','초성게임',boardMemberRoles,[
-  ['play','게임 참가·시작·응답',boardMemberRoles,'#raceJoin, #raceStart, #raceRestart, #raceAnswerForm'],
+  ['play','게임 참가·진행·전체 초기화',boardMemberRoles,'#raceJoin, #raceStart, #raceRestart, #raceAnswerForm, #raceFullReset'],
   ['chat','게임 채팅',boardMemberRoles,'#raceChatForm'],
   ['reset','전체 채팅 초기화',administrator,'#raceChatReset'],
  ]],
  ['bingo','빙고게임',boardMemberRoles,[
-  ['play','게임 참가·호출',boardMemberRoles,'#bingoJoin, #bingoCallForm'],
+  ['play','게임 참가·진행·전체 초기화',boardMemberRoles,'#bingoJoin, #bingoCallForm, #bingoAdminReset'],
   ['chat','게임 채팅',boardMemberRoles,'#bingoChatForm'],
-  ['reset','관리자 초기화',administrator,'#bingoChatReset'],
+  ['reset','전체 채팅 초기화',administrator,'#bingoChatReset'],
  ]],
  ['childcareLaw','어린이집 설치 법규',previewRoles,[]],
  ['childcare','보육실 면적 계산',previewRoles,[]],
@@ -7003,9 +7003,9 @@ function permissionAllowed(page,action,profile=role,settings=configuredPermissio
  return defaultsForPage?.read===true&&defaultsForPage?.[action]===true&&
   settings[profile]?.[page]?.read!==false&&settings[profile]?.[page]?.[action]!==false;
 }
-function permissionChecked(settings,profile,page,action,defaultRoles){
- const saved=settings[profile]?.[page]?.[action];
- return typeof saved==='boolean'?saved:defaultRoles.includes(profile);
+function permissionSupported(profile,page,action,roles){
+ const defaults=permissionDefaults[profile]?.[page];
+ return roles.includes(profile)&&defaults?.read===true&&defaults?.[action]===true;
 }
 function updatePermissionPreview(){
  const css=permissionBoards.flatMap(([page,,,features])=>features
@@ -7028,15 +7028,15 @@ function drawPermissionPreview(settings){
    row.append(title);
    for(const profile of previewRoles){
     const cell=el('td');
-    if(!supported.includes(profile)){
+    if(!permissionSupported(profile,page,action,supported)){
      cell.textContent='—';
      row.append(cell);
      continue;
     }
     const field=el('input');
     field.type='checkbox';
-    field.checked=permissionChecked(settings,profile,page,action,supported);
-    Object.assign(field.dataset,{profile,page,action,defaultChecked:String(supported.includes(profile))});
+    field.checked=settings[profile]?.[page]?.[action]!==false;
+    Object.assign(field.dataset,{profile,page,action});
     field.setAttribute('aria-label',name+' '+label+' '+accountRoleNames[profile]);
     cell.append(field);
     row.append(cell);
@@ -7081,9 +7081,9 @@ get('permissionForm').onsubmit=async event=>{
  if(saveButton.disabled)return;
  const next={};
  for(const input of get('permissionRows').querySelectorAll('input[data-profile]')){
-  if(input.checked===(input.dataset.defaultChecked==='true'))continue;
+  if(input.checked)continue;
   const {profile,page,action}=input.dataset;
-  ((next[profile]??={})[page]??={})[action]=input.checked;
+  ((next[profile]??={})[page]??={})[action]=false;
  }
  saveButton.disabled=true;
  try{
