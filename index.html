@@ -2094,6 +2094,7 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 <div><label for="owner">담당자 *</label><input id="owner" class="field" list="ownerOptions" required maxlength="60"><datalist id="ownerOptions"></datalist></div>
 </div>
 <label for="description">업무 내용 *</label><textarea id="description" class="field" rows="4" required maxlength="6000" placeholder="요청 사항, 확인이 필요한 부분, 도면 링크를 적어 주세요."></textarea>
+<label class="work-folder-field" for="taskFolderPath">작업 폴더 경로<input id="taskFolderPath" class="field" maxlength="1024" placeholder="예: \\서버\공유폴더"></label>
 <div class="form-grid task-schedule-fields"><div><label for="due">기한</label><input id="due" class="field" type="date"></div><div><label for="priority">우선순위</label><select id="priority" class="field" required><option value="">없음</option><option value="high">높음 (빨강)</option><option value="normal" selected>보통 (노랑)</option><option value="low">낮음 (초록)</option></select></div><div><label for="status">진행상태</label><select id="status" class="field"></select></div></div>
 <p class="feedback" id="formError" role="status"></p>
 <div class="actions"><button class="btn" id="cancel" type="button">취소</button><button class="btn primary">저장하기</button></div>
@@ -4520,6 +4521,8 @@ function editTask(t){
  get('priority').value=taskPriority(t?.priority);
  syncTaskPriority();
  if(t)get('description').value=taskContent(t);
+ get('taskFolderPath').value=t?.folderPath??'';
+ get('taskFolderPath').setCustomValidity('');
  projectFit(get('project'));
  get('dialog').showModal();
  requestAnimationFrame(fitProjectNames);
@@ -4530,6 +4533,7 @@ get('cancel').onclick=()=>get('dialog').close();
 get('reset').onclick=()=>{resetFilters();drawList();};
 get('search').oninput=drawList;
 for(const key of filterKeys)get(key+'Filter').onchange=drawList;
+get('taskFolderPath').addEventListener('input',e=>e.target.setCustomValidity(''));
 get('taskForm').onsubmit=async e=>{
  e.preventDefault();
  const values=Object.fromEntries(fields.map(key=>[key,get(key).value.trim()]));
@@ -4538,6 +4542,12 @@ get('taskForm').onsubmit=async e=>{
  if(!project||!choices('status').includes(values.status))return;
  const missing=['stage','category','owner','description'].find(key=>!values[key]);
  if(missing){get('formError').textContent='별표가 있는 항목을 입력해 주세요.';get(missing).focus();return;}
+ const folderField=get('taskFolderPath');
+ const folder=folderField.value.trim().replaceAll('/',String.fromCharCode(92));
+ if(folder&&!validWorkFolder(folder)){
+  folderField.setCustomValidity('드라이브 문자 또는 서버 공유 이름으로 시작하는 전체 폴더 경로를 입력해 주세요.');
+  folderField.reportValidity();return;
+ }
  const existing=tasks.find(t=>t.id===editing);
  const t=existing??{id:globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),messages:[]};
  if(isReviewRequestStatus(values.status)&&(!existing?.reviewer||!isReviewRequestStatus(existing.status))){
@@ -4547,6 +4557,8 @@ get('taskForm').onsubmit=async e=>{
  }
  setTaskStatus(t,values.status);
  Object.assign(t,values);
+ if(folder)t.folderPath=folder;
+ else delete t.folderPath;
  if(!existing){
   tasks.unshift(t);
   if(projectActivitySeen){projectActivitySeen.add(JSON.stringify(['task',t.id]));persistProjectActivity();}
