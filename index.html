@@ -143,7 +143,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .viewer-project-link>.project-schedule-folder{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 8px}
 .project-schedule-folder::before{grid-column:1/-1}
 .project-schedule-folder .work-folder-open{justify-self:end;align-self:center}
-.project-folder-setting{margin-inline-start:6px}
+.settings-row.has-folder-setting{grid-template-columns:minmax(70px,1fr) auto auto auto}
+@media(max-width:480px){.settings-row.has-folder-setting{grid-template-columns:repeat(3,auto);justify-content:start}.settings-row.has-folder-setting>span{grid-column:1/-1}}
 .work-folder-field{display:grid;gap:4px;margin-top:6px}
 .work-folder-field input{min-width:0;width:100%}
 
@@ -4678,11 +4679,13 @@ function drawSettings(){
    label.append(color);
   }
   const remove=button('삭제',()=>openSettingsEditor('delete',value),'btn danger');
+  row.append(label);
   if(key==='project'&&permissionAllowed('projects','settings')){
-   const folder=button('작업 폴더',()=>void openProjectFolderSettings(value),'btn project-folder-setting');
-   folder.setAttribute('aria-label',value+' 작업 폴더 설정');label.append(folder);
+   row.classList.add('has-folder-setting');
+   const folder=button('작업 폴더',()=>void openProjectFolderSettings(value));
+   folder.setAttribute('aria-label',value+' 작업 폴더 설정');row.append(folder);
   }
-  row.append(label,button('이름 편집',()=>openSettingsEditor('rename',value)));
+  row.append(button('이름 편집',()=>openSettingsEditor('rename',value)));
   if(key!=='status')row.append(remove);
   return row;
  }));
