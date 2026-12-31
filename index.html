@@ -2668,7 +2668,7 @@ for(const query of ['(max-width:760px)','(orientation:portrait)'])matchMedia(que
 
 function clearSession(){
  get('jointProjectSettings').close();
- jointReport=null;jointReportGroups=[];jointReportRequest++;
+ jointReport=null;jointReportGroups=[];jointOverviewOwnerOrder=null;jointReportRequest++;
  jointRequest++;jointListRequest++;jointBoard=null;jointProjects=[];
  archivedOwnProjects=new Set();
  get('permissionDialog').close();
@@ -4032,6 +4032,25 @@ function renderRepresentativeComments(group,name){
     await renderAllTeams();
    },'btn'));
   }
+  if([1,2].includes(Number(teamId)))actions.append(button('공용 프로젝트 배정',async()=>{
+   if(!user||!isOverviewManager()||!window.confirm('이 프로젝트를 설계 1·2팀 공용 업무보드로 배정할까요?'))return;
+   const account=user.id;
+   const buttons=[...actions.querySelectorAll('button')];
+   buttons.forEach(item=>item.disabled=true);
+   feedback.textContent='배정 중…';
+   try{
+    const {data,error}=await client.rpc('assign_work_board_pending_project_joint',{project_name:name});
+    if(user?.id!==account)return;
+    if(error||!data)throw error??new Error();
+    viewerProjectSelection=null;
+    await renderAllTeams();await refreshJointProjectList();
+    if(user?.id===account&&activePage==='studioAll')await openJointReport(data);
+   }catch(error){
+    if(user?.id!==account)return;
+    feedback.textContent=error?.code==='23505'?'이미 같은 이름의 프로젝트가 있습니다.':'공용 프로젝트로 배정하지 못했습니다.';
+    buttons.forEach(item=>item.disabled=false);
+   }
+  },'btn'));
   actions.append(feedback);
   panel.append(actions);
  }
@@ -4130,7 +4149,7 @@ function projectScheduleWithFolder(schedule,name,path){
  open.setAttribute('aria-label',name+' 프로젝트 폴더 열기');
  cell.append(schedule,open);return cell;
 }
-let jointReport=null,jointReportRequest=0,jointReportGroups=[],jointProgress=null;
+let jointReport=null,jointReportRequest=0,jointReportGroups=[],jointProgress=null,jointOverviewOwnerOrder=null;
 const activeJointProjects=()=>jointProjects.filter(entry=>!entry.archived);
 function canOpenJointReport(){
  return ['admin','middle_manager','viewer'].includes(role)&&permissionAllowed('studioAll','read');
@@ -4283,8 +4302,11 @@ function drawJointOverviewRows(){
  const shared=activeJointProjects().flatMap(entry=>{
   const row=el('div','','viewer-project-link'+(role==='member'?' member-project-list-row':''));
   row.dataset.jointOverview=entry.id;
+  const owners=role==='member'||!jointOverviewOwnerOrder?entry.owners??[]:viewerOrderedOwners(entry.owners??[],jointOverviewOwnerOrder);
   const title=el('span','','viewer-project-name');title.append(el('strong',entry.name));
-  if(entry.owners?.length)title.append(el('span','담당자 · '+entry.owners.join(', '),'viewer-project-owners'));
+  if(owners.length)title.append(el('span','담당자 · '+owners.join(', '),'viewer-project-owners'));
+  const titleCell=role==='member'?title:el('div','','viewer-project-open');
+  if(titleCell!==title)titleCell.append(title);
   const open=()=>void openJointReport(entry.id);
   const clickable=canOpenJointReport();
   const progress=overviewProgressControl(entry.name,entry.progress,clickable?open:null);
@@ -4292,7 +4314,7 @@ function drawJointOverviewRows(){
    if(!isBoardViewer())row.onclick=event=>{if(!event.target.closest('button,.viewer-client-cell'))open();};
   }else row.style.cursor='default';
   const schedule=projectScheduleWithFolder(el('span',entry.schedule??'','viewer-project-notice'),entry.name,entry.path);
-  row.append(title,schedule,role==='member'?el('span',entry.client||'—','member-project-client'):jointClientCell(entry),progress);
+  row.append(titleCell,schedule,role==='member'?el('span',entry.client||'—','member-project-client'):jointClientCell(entry),progress);
   if(clickable&&!isBoardViewer()){
    const arrow=button('›',open,'viewer-project-detail-button');
    arrow.setAttribute('aria-label',entry.name+' 프로젝트 사항 열기');row.append(arrow);
@@ -4304,9 +4326,8 @@ function drawJointOverviewRows(){
   const form=thread.querySelector('.project-comment-form');
   if(form){
    form.hidden=true;thread.hidden=!entry.comments?.length;
-   const toggle=button(entry.name,()=>{form.hidden=!form.hidden;thread.hidden=form.hidden&&!entry.comments?.length;if(!form.hidden)form.querySelector('input').focus();},'viewer-project-open');
-   title.replaceChildren(toggle);
-   if(entry.owners?.length)title.append(el('span','담당자 · '+entry.owners.join(', '),'viewer-project-owners'));
+   const toggle=button('',()=>{form.hidden=!form.hidden;thread.hidden=form.hidden&&!entry.comments?.length;if(!form.hidden)form.querySelector('input').focus();},'viewer-project-open');
+   titleCell.replaceWith(toggle);toggle.append(title);
   }
   return [row,thread];
  });
@@ -4579,6 +4600,7 @@ async function renderAllTeams(knownRevision=null){
   const ownerOrder=viewer
    ?leaveOrder?.data??[]
    :activeLeavePeople(leaveData.allowances,year).map(row=>row.person);
+  jointOverviewOwnerOrder=ownerOrder;
 
   const representativeData=representative.error?{records:[],comments:[]}:representative.data;
   representativeOverviewRevision=representative.error?null:overviewRevision;
