@@ -4419,10 +4419,6 @@ function renderViewerProjects(groups,focus=false){
    },'btn danger');
    toolbar.append(remove);
   }
-  if(isJoint&&canOpenJointBoard())toolbar.append(button('업무 보드 열기',()=>void openJointBoard(group.jointId)));
-  if(isJoint&&jointReport.path&&window.miundOpenWorkFolder&&validWorkFolder(jointReport.path)){
-   const path=jointReport.path;toolbar.append(button('폴더열기',()=>window.miundOpenWorkFolder(path)));
-  }
   if(isJoint?canManageJointProject():canManageProjectArchive(group.teamId)){
    const complete=button('프로젝트 완료',async()=>{
     if(complete.disabled||!window.confirm(name+' 프로젝트를 완료 처리할까요? 업무와 채팅은 완료 프로젝트에 보관됩니다.'))return;
