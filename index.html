@@ -4191,32 +4191,89 @@ async function archiveJointProject(id,archive,feedbackId){
   await renderAllTeams();await refreshJointProjectList();return true;
  }catch{get(feedbackId).textContent='공용 프로젝트 상태를 변경하지 못했습니다.';return false;}
 }
-function jointClientCell(entry){
- const editable=permissionAllowed('studioAll','client');
- const cell=el('div','','viewer-client-cell');
- const label=editable?button(entry.client||'—',edit,'viewer-client-value'):el('span',entry.client||'—','viewer-client-value');
- cell.append(label);
- function edit(){
-  const form=el('form'),input=el('textarea','','field viewer-client-input');
-  input.rows=2;input.maxLength=120;input.value=entry.client??'';
-  input.setAttribute('aria-label',entry.name+' 발주처');
-  const feedback=el('span','','viewer-client-feedback');
-  const saveButton=el('button','저장','btn');
-  const cancel=button('취소',()=>{cell.replaceChildren(label);label.focus();});cancel.type='button';
-  form.append(input,saveButton,cancel,feedback);cell.replaceChildren(form);input.focus();
-  form.onsubmit=async e=>{
-   e.preventDefault();saveButton.disabled=true;
-   const value=input.value.trim();
-   try{
-    const {error}=await updateJointDetail(entry.id,'client',value);
-    if(error)throw error;
-    entry.client=value;label.textContent=value||'—';cell.replaceChildren(label);label.focus();
-   }catch{feedback.textContent='발주처를 저장하지 못했습니다.';saveButton.disabled=false;}
-  };
+function overviewClientCell(projectName,initialValue,disabled,persist){
+ const clientCell=el('div','','viewer-client-cell');
+ const clientFeedback=el('span','','viewer-client-feedback');
+ clientFeedback.setAttribute('role','status');
+ clientFeedback.hidden=true;
+ let clientName=initialValue??'';
+ const clientText=button(clientName||'—',startClientEdit,'viewer-client-value');
+ clientText.setAttribute('aria-label',projectName+' 발주처 수정');
+ function showClientText(focus=false){
+  clientText.textContent=clientName||'—';
+  clientText.title=clientName;
+  clientCell.replaceChildren(clientText,clientFeedback);
+  if(focus)clientText.focus();
  }
- return cell;
+ clientText.disabled=disabled;
+ function startClientEdit(){
+  const field=el('textarea','','viewer-client-input');
+  field.rows=2;
+  field.value=clientName;
+  field.maxLength=120;
+  field.setAttribute('aria-label',projectName+' 발주처');
+  field.title='Shift+Enter 줄바꿈 · Enter 또는 다른 곳 클릭으로 저장 · Esc 취소';
+  clientFeedback.hidden=true;
+  clientCell.replaceChildren(field,clientFeedback);
+  async function commit(focus){
+   if(field.readOnly||field.parentElement!==clientCell)return;
+   const value=field.value.trim(),accountId=user?.id;
+   if(value.split('\n').length>2){
+    clientFeedback.textContent='발주처는 두 줄까지 입력할 수 있습니다.';
+    clientFeedback.hidden=false;
+    if(focus)field.focus();
+    return;
+   }
+   if(value===clientName){showClientText(focus);return;}
+   field.readOnly=true;
+   try{
+    const savedValue=await persist(value);
+     if(user?.id!==accountId)return;
+     clientName=savedValue;
+    clientFeedback.hidden=true;
+    showClientText(focus);
+   }catch{
+    field.readOnly=false;
+    clientFeedback.textContent='저장하지 못했습니다. 다시 시도해 주세요.';
+    clientFeedback.hidden=false;
+    if(focus)field.focus();
+   }
+  }
+  field.onkeydown=event=>{
+   if(event.isComposing||field.readOnly)return;
+   if(event.key==='Escape'){
+    event.preventDefault();
+    field.onblur=null;
+    clientFeedback.hidden=true;
+    showClientText(true);
+   }else if(event.key==='Enter'&&!event.shiftKey){
+    event.preventDefault();
+    void commit(true);
+   }
+  };
+  field.onblur=()=>void commit(false);
+  field.focus();
+  field.select();
+ }
+ showClientText();
+ return clientCell;
+}
+function jointClientCell(entry){
+ return overviewClientCell(entry.name,entry.client,!permissionAllowed('studioAll','client'),async value=>{
+  const {error}=await updateJointDetail(entry.id,'client',value);
+  if(error)throw error;
+  entry.client=value;return value;
+ });
 }
 
+function overviewProgressControl(name,percent,onOpen){
+ const text=percent==null?'확인필요':percent+'%';
+ const control=onOpen?button(text,onOpen,'viewer-project-percent'):el('span',text,'viewer-project-percent');
+ if(onOpen)control.setAttribute('aria-label',name+' 프로젝트 사항 열기 · '+text);
+ if(onOpen&&isBoardViewer())control.style.paddingInlineEnd='0';
+ if(percent==null)control.style.fontSize='.75rem';
+ return control;
+}
 function drawJointOverviewRows(){
  if(activePage!=='studioAll')return;
  const root=get('studioProjects'),rows=root.querySelector('.viewer-project-list');
@@ -4224,21 +4281,23 @@ function drawJointOverviewRows(){
  if(!heading)return;
  rows.querySelectorAll(':scope > [data-joint-overview]').forEach(row=>row.remove());
  const shared=activeJointProjects().flatMap(entry=>{
-  const row=el('div','','viewer-project-link member-project-list-row');
+  const row=el('div','','viewer-project-link'+(role==='member'?' member-project-list-row':''));
   row.dataset.jointOverview=entry.id;
   const title=el('span','','viewer-project-name');title.append(el('strong',entry.name));
   if(entry.owners?.length)title.append(el('span','담당자 · '+entry.owners.join(', '),'viewer-project-owners'));
-  const progressText=entry.progress==null?'확인필요':entry.progress+'%';
   const open=()=>void openJointReport(entry.id);
   const clickable=canOpenJointReport();
-  const progress=clickable?button(progressText,open,'viewer-project-percent'):el('span',progressText,'viewer-project-percent');
+  const progress=overviewProgressControl(entry.name,entry.progress,clickable?open:null);
   if(clickable){
-   progress.setAttribute('aria-label',entry.name+' 프로젝트 사항 열기 · '+progressText);
    if(!isBoardViewer())row.onclick=event=>{if(!event.target.closest('button,.viewer-client-cell'))open();};
   }else row.style.cursor='default';
   const schedule=projectScheduleWithFolder(el('span',entry.schedule??'','viewer-project-notice'),entry.name,entry.path);
   row.append(title,schedule,role==='member'?el('span',entry.client||'—','member-project-client'):jointClientCell(entry),progress);
-  if(!canOpenJointReport())return [row];
+  if(clickable&&!isBoardViewer()){
+   const arrow=button('›',open,'viewer-project-detail-button');
+   arrow.setAttribute('aria-label',entry.name+' 프로젝트 사항 열기');row.append(arrow);
+  }
+  if(!clickable)return [row];
   const thread=renderProjectCommentThread({jointId:entry.id,representativeComments:entry.comments},entry.name);
   if(!thread)return [row];
   thread.dataset.jointOverview=entry.id;
@@ -4268,8 +4327,7 @@ function renderMemberProjectList(projects,folders){
   title.append(el('strong',entry.name));
   if(entry.pending)title.append(el('span','팀 미배정','viewer-project-owners'));
   if(entry.owners?.length)title.append(el('span','담당자 · '+entry.owners.join(', '),'viewer-project-owners'));
-  const progress=el('span',entry.progress==null?'확인필요':entry.progress+'%','viewer-project-percent');
-  if(entry.progress==null)progress.style.fontSize='.75rem';
+  const progress=overviewProgressControl(entry.name,entry.progress,null);
   const schedule=el('span',entry.schedule??'','viewer-project-notice');
   row.append(title,projectScheduleWithFolder(schedule,entry.name,folders.get(progressKey(entry.teamId,entry.name))),
    el('span',entry.client||'—','member-project-client'),progress);
@@ -4437,77 +4495,14 @@ function renderViewerProjects(groups,focus=false){
     scheduleCell.append(notice,editSchedule);
     notice.pendingScheduleCell=scheduleCell;
    }
-   const progress=button(percent==null?'확인필요':percent+'%',openReport,'viewer-project-percent');
-   progress.setAttribute('aria-label',projectName+' 프로젝트 사항 열기 · '+progress.textContent);
-   if(representative)progress.style.paddingInlineEnd='0';
-   if(percent==null)progress.style.fontSize='.75rem';
-   const clientCell=el('div','','viewer-client-cell');
-   const clientFeedback=el('span','','viewer-client-feedback');
-   clientFeedback.setAttribute('role','status');
-   clientFeedback.hidden=true;
-   let clientName=team.projectClients?.[projectName]??'';
-   const clientText=button(clientName||'—',startClientEdit,'viewer-client-value');
-   clientText.setAttribute('aria-label',projectName+' 발주처 수정');
-   function showClientText(focus=false){
-    clientText.textContent=clientName||'—';
-    clientText.title=clientName;
-    clientCell.replaceChildren(clientText,clientFeedback);
-    if(focus)clientText.focus();
-   }
-   clientText.disabled=team.clientEditingUnavailable;
-   function startClientEdit(){
-    const field=el('textarea','','viewer-client-input');
-    field.rows=2;
-    field.value=clientName;
-    field.maxLength=120;
-    field.setAttribute('aria-label',projectName+' 발주처');
-    field.title='Shift+Enter 줄바꿈 · Enter 또는 다른 곳 클릭으로 저장 · Esc 취소';
-    clientFeedback.hidden=true;
-    clientCell.replaceChildren(field,clientFeedback);
-    async function commit(focus){
-     if(field.readOnly||field.parentElement!==clientCell)return;
-     const value=field.value.trim(),accountId=user?.id;
-     if(value.split('\n').length>2){
-      clientFeedback.textContent='발주처는 두 줄까지 입력할 수 있습니다.';
-      clientFeedback.hidden=false;
-      if(focus)field.focus();
-      return;
-     }
-     if(value===clientName){showClientText(focus);return;}
-     field.readOnly=true;
-     try{
-      const {data,error}=await (team.teamId===0?projectOverviewAction('client',{teamId:0,name:projectName,text:value}):client.rpc('set_work_board_project_client',{project_team:team.teamId,project_name:projectName,client_name:value}));
-      if(user?.id!==accountId)return;
-      if(error)throw error;
-      team.projectClients=Object.assign(Object.create(null),team.projectClients??{});
-      team.projectClients[projectName]=data;
-      clientName=data;
-      clientFeedback.hidden=true;
-      showClientText(focus);
-     }catch{
-      field.readOnly=false;
-      clientFeedback.textContent='저장하지 못했습니다. 다시 시도해 주세요.';
-      clientFeedback.hidden=false;
-      if(focus)field.focus();
-     }
-    }
-    field.onkeydown=event=>{
-     if(event.isComposing||field.readOnly)return;
-     if(event.key==='Escape'){
-      event.preventDefault();
-      field.onblur=null;
-      clientFeedback.hidden=true;
-      showClientText(true);
-     }else if(event.key==='Enter'&&!event.shiftKey){
-      event.preventDefault();
-      void commit(true);
-     }
-    };
-    field.onblur=()=>void commit(false);
-    field.focus();
-    field.select();
-   }
-   showClientText();
+   const progress=overviewProgressControl(projectName,percent,openReport);
+   const clientCell=overviewClientCell(projectName,team.projectClients?.[projectName],team.clientEditingUnavailable,async value=>{
+    const {data,error}=await (team.teamId===0?projectOverviewAction('client',{teamId:0,name:projectName,text:value}):client.rpc('set_work_board_project_client',{project_team:team.teamId,project_name:projectName,client_name:value}));
+    if(error)throw error;
+    team.projectClients=Object.assign(Object.create(null),team.projectClients??{});
+    team.projectClients[projectName]=data;
+    return data;
+   });
    open.append(title);
    const scheduleCell=projectScheduleWithFolder(notice.pendingScheduleCell??notice,projectName,team.projectFolders?.get(key));
    row.append(open,scheduleCell,clientCell,progress);
