@@ -1805,6 +1805,26 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
  }
 }
 </style>
+<style>
+#jointProjectList{margin-block:12px}
+#jointProjectList[hidden],#jointProjectDialog [hidden]{display:none!important}
+.joint-project-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto auto;align-items:center;gap:10px;padding:10px;margin-block:6px;border:1px solid var(--line);border-radius:9px;background:var(--panel,#fff)}
+.joint-project-summary .muted,.joint-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+#jointProjectDialog{width:min(860px,calc(100vw - 28px));max-height:88dvh;overflow:auto}
+.joint-notes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.joint-task,.joint-note{padding:10px;margin-block:6px;border:1px solid var(--line);border-radius:9px}
+.joint-task .actions,.joint-note .actions{margin-block:5px}
+.joint-editor{display:grid;gap:8px;margin-block:10px}
+.joint-editor label{display:grid;gap:3px}
+@media(max-width:690px){.joint-project-summary,.joint-notes{grid-template-columns:1fr}.joint-project-summary .actions{justify-content:start}}
+</style>
+<section id="jointProjectList" hidden aria-label="설계 1·2팀 공용 프로젝트"></section>
+<dialog id="jointProjectDialog" aria-labelledby="jointProjectTitle">
+ <header class="top"><div><small>설계 1·2팀 공용 업무보드</small><h2 id="jointProjectTitle"></h2></div>
+ <div class="actions"><button class="btn" id="jointProjectRefresh" type="button">새로고침</button><button class="btn" id="jointProjectClose" type="button">닫기</button></div></header>
+ <p class="feedback" id="jointProjectFeedback" role="status"></p>
+ <div id="jointProjectBody"></div>
+</dialog>
 <div id="studioProjects"></div>
 </main>
 <main id="teamChatView" aria-labelledby="teamChatHeading" hidden>
@@ -2132,6 +2152,7 @@ body.standalone-board #loginPanel .pc-version-download{display:none!important}
 <form id="quickProjectForm">
 <h2 id="quickProjectHeading">프로젝트 등록</h2>
 <label for="quickProjectName">프로젝트명</label><input class="field" id="quickProjectName" required maxlength="70">
+<label id="quickJointProjectOption" hidden><input type="checkbox" id="quickJointProject"> 설계 1·2팀 공통 프로젝트</label>
 <p class="feedback" id="quickProjectError" role="status"></p>
 <div class="actions"><button class="btn" id="quickProjectCancel" type="button">취소</button><button class="btn primary" id="quickProjectSave" type="submit">등록</button></div>
 </form>
@@ -2636,6 +2657,9 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMobileB
 for(const query of ['(max-width:760px)','(orientation:portrait)'])matchMedia(query).addEventListener('change',()=>closeMobileBoardMenu(false));
 
 function clearSession(){
+ const jointDialog=get('jointProjectDialog');
+ if(jointDialog.open)jointDialog.close();
+ jointRequest++;jointListRequest++;jointBoard=null;
  archivedOwnProjects=new Set();
  get('permissionDialog').close();
  get('permissionPreviewRules').textContent='';
@@ -3159,6 +3183,178 @@ function updateWinterTitleDecoration(page){
  if(heading)heading.dataset.winterDecoration=winterTitleByPage.get(page);
  updateSeasonTitleDecoration(page);
 }
+let jointBoard=null,jointRequest=0,jointSaving=false,jointEditor=null,jointChatTask=null,jointListRequest=0;
+const jointStatuses=['보류','작업준비','작업중','검토요청','검토중','검토완료','수정중','업무요청','완료'];
+function canOpenJointBoard(){
+ return [1,2].includes(Number(teamId))&&permissionAllowed('projects','read');
+}
+function canRegisterJointProject(){
+ return canOpenJointBoard()&&permissionAllowed('studio','register')&&['admin','middle_manager'].includes(role);
+}
+async function refreshJointProjectList(){
+ const list=get('jointProjectList'),request=++jointListRequest,account=user?.id,page=activePage;
+ list.hidden=true;list.replaceChildren();
+ if(!account||!['studio','studioAll'].includes(page))return;
+ try{
+  const {data,error}=await client.rpc('list_work_board_joint_projects');
+  if(error||!Array.isArray(data)||request!==jointListRequest||user?.id!==account||activePage!==page||!data.length)return;
+  list.append(el('h2','설계 1·2팀 공용 프로젝트'));
+  for(const project of data){
+   const row=el('article','','joint-project-summary');
+   row.append(el('strong',project.name),el('span',project.schedule||'—','muted'),el('span',project.progress+'%'));
+   if(canOpenJointBoard())row.append(button('업무 보드 열기',()=>void openJointBoard(project.id,project.name)));
+   list.append(row);
+  }
+  list.hidden=false;
+ }catch{}
+}
+async function openJointBoard(id,name,refresh=false){
+ if(!canOpenJointBoard()||jointSaving)return;
+ const request=++jointRequest,account=user?.id,dialog=get('jointProjectDialog');
+ const feedback=get('jointProjectFeedback');
+ if(!refresh){jointBoard=null;jointEditor=null;jointChatTask=null;}
+ get('jointProjectTitle').textContent=name;
+ if(!dialog.open)dialog.showModal();
+ get('jointProjectBody').replaceChildren();feedback.textContent='불러오는 중…';
+ try{
+  const {data,error}=await client.rpc('manage_work_board_joint_project',{action:'read',details:{id}});
+  if(request!==jointRequest||user?.id!==account||!dialog.open)return;
+  if(error||!data?.board)throw error??new Error();
+  jointBoard=data;feedback.textContent='';drawJointBoard();
+ }catch{if(request===jointRequest&&dialog.open)feedback.textContent='공용 업무보드를 불러오지 못했습니다.';}
+}
+async function changeJointBoard(action,details){
+ if(!jointBoard||jointSaving||!canOpenJointBoard())return;
+ const current=jointBoard,request=jointRequest,account=user?.id,feedback=get('jointProjectFeedback');
+ jointSaving=true;
+ const body=get('jointProjectBody');body.inert=true;
+ get('jointProjectRefresh').disabled=true;feedback.textContent='저장 중…';
+ try{
+  const {data,error}=await client.rpc('manage_work_board_joint_project',{
+   action,details:{id:current.id,revision:current.revision,...details}
+  });
+  if(request!==jointRequest||user?.id!==account)return;
+  if(error||!data?.board)throw error??new Error();
+  jointBoard=data;jointEditor=null;
+  if(action==='task_delete'&&jointChatTask===details.taskId)jointChatTask=null;
+  feedback.textContent='';drawJointBoard();
+  void refreshJointProjectList();
+ }catch(error){
+  if(request===jointRequest)feedback.textContent=error?.code==='40001'
+   ?'다른 팀원이 먼저 수정했습니다. 입력 내용을 복사해 둔 뒤 새로고침해 주세요.'
+   :'저장하지 못했습니다. 권한과 입력 내용을 확인해 주세요.';
+ }finally{jointSaving=false;body.inert=false;get('jointProjectRefresh').disabled=false;}
+}
+function jointField(form,label,field){
+ const wrapper=el('label',label);wrapper.append(field);form.append(wrapper);return field;
+}
+function jointTextInput(value,max,type='text'){
+ const input=el('input','','field');input.type=type;input.maxLength=max;input.value=value??'';return input;
+}
+function jointTextArea(value,max,required=false){
+ const input=el('textarea','','field');input.rows=3;input.maxLength=max;input.value=value??'';input.required=required;return input;
+}
+function jointEditorActions(form){
+ const actions=el('div','','actions');
+ const submit=el('button','저장','btn primary');submit.type='submit';
+ const cancel=button('취소',()=>{jointEditor=null;drawJointBoard();});cancel.type='button';
+ actions.append(submit,cancel);form.append(actions);
+}
+function drawJointBoard(){
+ const body=get('jointProjectBody');
+ if(!jointBoard){body.replaceChildren();return;}
+ const notes=el('div','','joint-notes');
+ for(const [field,label] of [['notice','공지사항'],['memo','메모']]){
+  const card=el('section','','joint-note');card.append(el('h3',label));
+  if(jointEditor?.field===field){
+   const form=el('form','','joint-editor'),input=jointField(form,label,jointTextArea(jointBoard.board[field],2000));
+   jointEditorActions(form);
+   form.onsubmit=e=>{e.preventDefault();void changeJointBoard('note',{field,text:input.value});};
+   card.append(form);
+  }else{
+   const text=el('p','','joint-text');appendLinks(text,jointBoard.board[field]||'—');card.append(text);
+   if(permissionAllowed('projects','notice'))card.append(button(label+' 수정',()=>{jointEditor={field};drawJointBoard();}));
+  }
+  notes.append(card);
+ }
+ const tools=el('div','','actions');
+ if(permissionAllowed('projects','add'))tools.append(button('업무 등록',()=>{jointEditor={task:null};drawJointBoard();},'btn primary'));
+ body.replaceChildren(notes,tools);
+ const taskForm=task=>{
+  const form=el('form','','joint-editor');
+  const description=jointField(form,'업무 내용',jointTextArea(task?.description,6000,true));
+  const stage=jointField(form,'설계 단계',jointTextInput(task?.stage,45));
+  const category=jointField(form,'업무 구분',jointTextInput(task?.category,45));
+  const owner=jointField(form,'담당자',jointTextInput(task?.owner,60));
+  const due=jointField(form,'기한',jointTextInput(task?.due,10,'date'));
+  const status=jointField(form,'진행상태',el('select','','field'));
+  status.replaceChildren(...jointStatuses.map(value=>option(value)));status.value=task?.status??'작업준비';
+  jointEditorActions(form);
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(!description.value.trim()){description.value='';description.reportValidity();return;}
+   void changeJointBoard(task?'task_edit':'task_add',{
+    taskId:task?.id,description:description.value,stage:stage.value,category:category.value,owner:owner.value,due:due.value,status:status.value
+   });
+  };
+  return form;
+ };
+ if(jointEditor?.task===null)body.append(taskForm(null));
+ const work=jointBoard.board.tasks;
+ if(!work.length)body.append(el('p','등록된 업무가 없습니다.','muted'));
+ for(const task of work){
+  const card=el('article','','joint-task');
+  if(jointEditor?.task===task.id){card.append(taskForm(task));body.append(card);continue;}
+  const text=el('p','','joint-text');appendLinks(text,task.description);
+  card.append(el('strong',[task.stage,task.category,task.owner,task.status,task.due].filter(Boolean).join(' · ')),text);
+  const actions=el('div','','actions');
+  if(permissionAllowed('projects','edit'))actions.append(button('내용 편집',()=>{jointEditor={task:task.id};drawJointBoard();}));
+  if(permissionAllowed('projects','delete'))actions.append(button('삭제',()=>{
+   if(window.confirm('이 공용 업무와 채팅을 삭제할까요?'))void changeJointBoard('task_delete',{taskId:task.id});
+  },'btn danger'));
+  actions.append(button('채팅 '+task.chat.length,()=>{jointChatTask=jointChatTask===task.id?null:task.id;drawJointBoard();}));
+  card.append(actions);
+  if(jointChatTask===task.id){
+   const log=el('div');log.setAttribute('role','log');
+   for(const message of task.chat){
+    const entry=el('p','','joint-text');
+    entry.append(el('strong','설계 '+message.teamId+'팀 · '+message.author),el('br'));
+    appendLinks(entry,message.text);log.append(entry);
+   }
+   if(!task.chat.length)log.append(el('p','채팅 기록이 없습니다.','muted'));
+   card.append(log);
+   if(permissionAllowed('projects','chat')){
+    const form=el('form','','joint-editor'),field=jointField(form,'메시지',jointTextArea('',1000,true));
+    form.append(el('button','보내기','btn primary'));
+    form.onsubmit=e=>{e.preventDefault();if(field.value.trim())void changeJointBoard('chat',{taskId:task.id,text:field.value});};
+    card.append(form);
+   }
+  }
+  body.append(card);
+ }
+}
+let jointReading=false;
+setInterval(async()=>{
+ const current=jointBoard,dialog=get('jointProjectDialog');
+ if(document.hidden||!dialog.open||!current||jointSaving||jointReading||jointEditor||dialog.querySelector('textarea')?.value)return;
+ const request=jointRequest;
+ jointReading=true;
+ try{
+  const {data,error}=await client.rpc('manage_work_board_joint_project',{action:'read',details:{id:current.id}});
+  if(error||!data?.board||data.revision<=current.revision||request!==jointRequest||jointBoard!==current||
+     jointSaving||jointEditor||dialog.querySelector('textarea')?.value)return;
+  jointBoard=data;drawJointBoard();
+ }catch{}finally{jointReading=false;}
+},12000);
+get('jointProjectClose').onclick=()=>{if(!jointSaving)get('jointProjectDialog').close();};
+get('jointProjectDialog').addEventListener('cancel',e=>{if(jointSaving)e.preventDefault();});
+get('jointProjectDialog').addEventListener('close',()=>{jointRequest++;jointBoard=null;jointEditor=null;jointChatTask=null;});
+get('jointProjectRefresh').onclick=()=>{
+ if(jointBoard&&(!jointEditor||window.confirm('저장하지 않은 변경을 지우고 새로고침할까요?'))){
+  jointEditor=null;void openJointBoard(jointBoard.id,jointBoard.name,true);
+ }
+};
+
 function showPage(page){
  closeMobileBoardMenu();
  if(!permissionAllowed(page,'read'))page=(isBoardViewer()?['studioAll',...viewerPages]:['studio','projects','studioAll',...boardPages.map(item=>item.key)])
@@ -3172,6 +3368,7 @@ function showPage(page){
  get('studioView').hidden=page!=='studio'&&page!=='studioAll';
  if(page==='studio'){overviewRequest++;get('studioFeedback').textContent='';renderStudio();void refreshStudioProgress();}
  if(page==='studioAll')void renderAllTeams();
+ void refreshJointProjectList();
  get('teamChatView').hidden=page!=='teamChat';
  if(page==='teamChat'){renderTeamChat(true);void refreshTeamChat();}
  get('calendarView').hidden=page!=='calendar';
@@ -4844,6 +5041,7 @@ let registeringProject=false;
 get('studioAddProject').onclick=()=>{
  if(!user||!role||saving||registeringProject)return;
  get('quickProjectForm').reset();
+ get('quickJointProjectOption').hidden=!canRegisterJointProject();
  get('quickProjectError').textContent='';
  get('quickProjectDialog').showModal();
 };
@@ -4858,13 +5056,21 @@ get('quickProjectForm').onsubmit=async event=>{
  const submit=get('quickProjectSave'),cancel=get('quickProjectCancel');
  submit.disabled=true;cancel.disabled=true;feedback.textContent='등록 중…';
  try{
-  const {error}=await client.rpc('register_work_board_project',{project_name:name});
+  const joint=get('quickJointProject').checked&&canRegisterJointProject();
+  const {error}=joint
+   ?await client.rpc('manage_work_board_joint_project',{action:'create',details:{name}})
+   :await client.rpc('register_work_board_project',{project_name:name});
   if(user?.id!==accountId)return;
   if(error){
    feedback.textContent=error.code==='23505'?'이미 같은 이름의 프로젝트가 있습니다.':'프로젝트를 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.';
    return;
   }
   get('quickProjectDialog').close();
+  if(joint){
+   await refreshJointProjectList();
+   if(user?.id===accountId&&activePage==='studio')get('studioFeedback').textContent='설계 1·2팀 공통 프로젝트를 등록했습니다.';
+   return;
+  }
   try{await refresh(true);}catch{}
   if(user?.id===accountId&&activePage==='studio')get('studioFeedback').textContent='프로젝트를 등록했습니다.';
  }catch{
