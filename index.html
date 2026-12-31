@@ -374,7 +374,7 @@ button,input,select,textarea{font-family:inherit}
 @media(max-width:540px){.chat-toast{right:14px;bottom:14px}}
 #teamChatView .top h1{text-align:left}
 .team-chat-log{display:flex;flex-direction:column;gap:10px;min-height:300px;max-height:54dvh;overflow:auto;padding:10px 12px;background:#f6f8f6;border:1px solid var(--line);border-radius:10px}
-.team-chat-message{align-self:flex-start;max-width:min(85%,620px);padding:8px 11px;background:white;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.team-chat-message{align-self:flex-start;box-sizing:border-box;max-width:100%;padding:8px 11px;background:white;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
 .team-chat-message[data-mine=true]{align-self:flex-end;background:#e1f2e7}
 .team-chat-meta{display:flex;gap:10px;align-items:baseline;margin-bottom:4px;font-size:12px;color:#425c4f}
 .team-chat-message p{white-space:pre-wrap}
